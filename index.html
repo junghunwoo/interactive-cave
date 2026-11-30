@@ -1,0 +1,1249 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101416">
+  <title>Interactive CAVE</title>
+  <link rel="icon" href="data:,">
+  <style>
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+  background: #101416;
+  color: #edf1ec;
+  --muted: #a7b4ad;
+  --line: #303b38;
+  --mint: #baf08a;
+  --panel: #181e20;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1540px; margin: auto; padding: 22px clamp(14px, 3.3vw, 51px) 16px; }
+.masthead, .toolbar, .view header, footer, .session { display: flex; align-items: center; justify-content: space-between; }
+.masthead { margin-bottom: 19px; gap: 16px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(2rem, 4vw, 3.55rem); line-height: 1.06; font-weight: 660; letter-spacing: -.07em; }
+h1 span { color: var(--mint); }
+.masthead p { margin-top: 6px; color: var(--muted); font-size: .93rem; }
+.session { gap: 8px; font-size: .78rem; white-space: nowrap; }
+.muted, .divider { color: #82928a; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); }
+.toolbar { flex-wrap: wrap; gap: 11px 19px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); margin-bottom: 12px; }
+.control, .buttons { display: flex; align-items: center; gap: 7px; }
+.control-label, dialog label { color: var(--muted); font-size: .79rem; white-space: nowrap; }
+.pose-panel { padding: 8px 12px 9px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.pose-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pose-head small { color: var(--muted); font: inherit; font-size: .72rem; font-weight: 400; white-space: nowrap; }
+.pose-controls { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 7px 0; }
+.pose-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1 1 270px; gap: 8px; }
+.pose-group label { display: grid; gap: 2px; min-width: 0; color: var(--muted); font-size: .72rem; }
+.pose-group label > span { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1px 4px; }
+.pose-group input { width: 100%; min-width: 0; margin: 0; accent-color: var(--mint); }
+.pose-group output { color: #d8e3d8; font-variant-numeric: tabular-nums; }
+#pose-hint { color: var(--muted); font-size: .73rem; line-height: 1.45; }
+button, input { font: inherit; }
+button {
+  background: #252e2f; border: 1px solid #3b4744; color: inherit; border-radius: 5px;
+  font-size: .79rem; min-height: 32px; padding: 5px 10px; white-space: nowrap; cursor: pointer;
+}
+button:hover { background: #35453d; }
+button[aria-pressed="true"] { color: #172116; border-color: var(--mint); background: var(--mint); font-weight: 650; }
+button:disabled { color: #87918b; cursor: default; opacity: .7; }
+button:focus-visible, input:focus-visible, pre:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+.icon-button { font-size: 1.15rem; line-height: 1; }
+.views { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+#renderer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+.view { min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.view header { position: relative; z-index: 2; min-height: 42px; padding: 7px 12px; }
+h2 { font-size: .97rem; font-weight: 650; }
+h2 small { margin-left: 4px; font: 600 .85rem ui-monospace, Consolas, monospace; color: var(--mint); }
+.tag { font-size: .72rem; color: var(--muted); white-space: nowrap; }
+.tag.accent { color: var(--mint); }
+.surface { position: relative; min-height: 0; height: clamp(235px, 31vh, 385px); cursor: grab; touch-action: none; }
+.surface:active { cursor: grabbing; }
+.view-label, .position, .move { position: absolute; z-index: 2; }
+.view-label, .position { left: 10px; bottom: 9px; color: #d5ded6; background: #111917df; border: 1px solid #526256; padding: 4px 7px; border-radius: 4px; font-size: .68rem; pointer-events: none; }
+.position { top: 9px; bottom: auto; font-family: ui-monospace, Consolas, monospace; }
+.move { display: grid; grid-template-columns: repeat(3, 28px); gap: 3px; right: 8px; bottom: 8px; }
+.move button { padding: 0; min-height: 26px; background: #192523e8; }
+.move button:first-child { grid-column: 2; }
+.move button:nth-child(2) { grid-column: 1; }
+.monitor-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(156px, 38%); }
+.channels { position: relative; z-index: 2; border-left: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; padding: 8px; gap: 9px; }
+.channels-head, .channel-foot { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.channels-head { color: var(--muted); font-size: .74rem; }
+.channels-head strong { color: #ebf2e9; }
+.axis-label { font-size: .66rem; color: var(--muted); }
+.channel-foot { flex-wrap: wrap; font-size: .68rem; color: var(--muted); }
+.channel-foot button { min-height: 27px; padding-inline: 7px; font-size: .7rem; }
+.wall-grid { display: grid; gap: 3px; grid-template-columns: 19px repeat(3, minmax(0, 1fr)); margin-bottom: 5px; }
+.wall-grid:last-child { margin-bottom: 0; }
+.wall-grid b { grid-row: span 3; align-self: center; color: var(--mint); font-size: .73rem; }
+.channel { display: grid; place-items: center; min-height: 19px; border-radius: 3px; color: #e3eae4; background: color-mix(in srgb, #54673c var(--heat, 0%), #252f2c); font: 600 .67rem ui-monospace, Consolas, monospace; }
+footer { margin-top: 10px; gap: 7px 20px; flex-wrap: wrap; font-size: .73rem; color: var(--muted); }
+footer b { color: #d8e3d8; }
+.divider { padding-inline: 5px; }
+.error { border: 1px solid #bc816e; color: #ffc7b8; border-radius: 5px; padding: 12px; margin: 0 0 11px; }
+dialog { max-width: min(590px, calc(100vw - 24px)); width: 100%; background: var(--panel); border: 1px solid #526256; border-radius: 8px; padding: 17px; color: inherit; }
+dialog::backdrop { background: #050909b8; }
+.dialog-head, .connection { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.topics { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: .79rem; }
+.topics dd { margin: 0; overflow-wrap: anywhere; }
+.connection { margin: 5px 0 7px; flex-wrap: wrap; justify-content: start; }
+.connection input { flex: 1 1 170px; min-width: 0; border-radius: 5px; padding: 6px 7px; color: inherit; background: #101416; border: 1px solid #526256; }
+dialog p { font-size: .77rem; color: var(--muted); margin-bottom: 7px; }
+pre { overflow: auto; max-height: 40vh; background: #101416; padding: 8px; border-radius: 5px; font-size: .73rem; }
+@media (max-width: 770px) {
+  main { padding-top: 16px; }
+  .view header { padding-inline: 8px; }
+  .surface { height: 235px; }
+}
+@media (max-width: 610px) {
+  .views { grid-template-columns: minmax(0, 1fr); }
+  .surface { height: 255px; }
+  .session { font-size: .68rem; }
+}
+@media (max-width: 400px) {
+  .masthead { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .monitor-body { grid-template-columns: minmax(0, 1fr); }
+  .monitor-body .surface { height: 210px; }
+  .channels { border-left: 0; border-top: 1px solid var(--line); }
+}
+
+</style>
+  <script type="module">
+const pitch = { column: 55, row: 70, panel: 40 };
+const width = 1.92;
+const height = 2.40;
+const floor = 0.12;
+const wall = width / 2;
+const worldPerMm = width / (3 * pitch.column);
+const maxStroke = 30;
+const referenceEye = [0, 1.56, 0.32];
+const coarseResolution = 3;
+const fineResolution = 30;
+const shapes = [
+  { kind: 0, center: [-0.72, -0.73], half: [0.49, 0.49], height: 1.42, color: [0.74, 0.51, 0.34] },
+  { kind: 1, center: [1.18, -0.52], half: [0.67, 0.67], height: 1.85, color: [0.42, 0.73, 0.63] },
+  { kind: 2, center: [-0.76, 1.78], half: [0.52, 0.75], height: 1.58, color: [0.57, 0.59, 0.83] },
+];
+const presets = {
+  box: [0.24, 0.24],
+  cylinder: [1.26, 0.87],
+  ramp: [0.49, 1.89],
+};
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+function getEyePositions(avatar, pose, correction) {
+  const viewer = referenceEye.map((coordinate, index) => coordinate + pose[index]);
+  const projection = correction ? viewer : referenceEye;
+  const inScene = ([x, y, z]) => [x + avatar[0], y, z + avatar[1]];
+  return {
+    viewer,
+    sceneViewer: inScene(viewer),
+    projection,
+    sceneProjection: inScene(projection),
+  };
+}
+
+function boxInterval(origin, direction, low, high) {
+  let entry = 0;
+  let exit = Infinity;
+  for (let axis = 0; axis < 3; axis++) {
+    if (Math.abs(direction[axis]) < 1e-8) {
+      if (origin[axis] < low[axis] || origin[axis] > high[axis]) return null;
+      continue;
+    }
+    const a = (low[axis] - origin[axis]) / direction[axis];
+    const b = (high[axis] - origin[axis]) / direction[axis];
+    entry = Math.max(entry, Math.min(a, b));
+    exit = Math.min(exit, Math.max(a, b));
+  }
+  return entry <= exit ? [entry, exit] : null;
+}
+
+function hitShape(origin, direction, shape) {
+  const [x, z] = shape.center;
+  const [halfX, halfZ] = shape.half;
+  const interval = boxInterval(origin, direction, [x - halfX, 0, z - halfZ], [x + halfX, shape.height, z + halfZ]);
+  if (!interval) return Infinity;
+  let [entry, exit] = interval;
+  if (shape.kind === 1) {
+    const dx = origin[0] - x;
+    const dz = origin[2] - z;
+    const a = direction[0] ** 2 + direction[2] ** 2;
+    const b = dx * direction[0] + dz * direction[2];
+    const c = dx ** 2 + dz ** 2 - halfX ** 2;
+    if (a < 1e-8) return c <= 0 ? entry : Infinity;
+    const d = b ** 2 - a * c;
+    if (d < 0) return Infinity;
+    entry = Math.max(entry, (-b - Math.sqrt(d)) / a);
+    exit = Math.min(exit, (-b + Math.sqrt(d)) / a);
+  }
+  if (shape.kind === 2) {
+    const slope = shape.height / (2 * halfZ);
+    const offset = origin[1] - slope * (origin[2] - z + halfZ);
+    const rate = direction[1] - slope * direction[2];
+    if (rate > 1e-8) exit = Math.min(exit, -offset / rate);
+    else if (rate < -1e-8) entry = Math.max(entry, -offset / rate);
+    else if (offset > 0) return Infinity;
+  }
+  return entry <= exit ? entry : Infinity;
+}
+
+function canStand(x, z) {
+  if (Math.abs(x) > 3.7 || Math.abs(z) > 3.7) return false;
+  const clearance = 0.20;
+  return shapes.every(shape => {
+    const dx = Math.abs(x - shape.center[0]);
+    const dz = Math.abs(z - shape.center[1]);
+    return shape.kind === 1
+      ? Math.hypot(dx, dz) >= shape.half[0] + clearance
+      : dx >= shape.half[0] + clearance || dz >= shape.half[1] + clearance;
+  });
+}
+
+function makeLayout(count) {
+  const panelWidth = width / count * pitch.panel / pitch.column;
+  const panelHeight = height / count * pitch.panel / pitch.row;
+  return ['A', 'B'].flatMap((side, wallIndex) =>
+    Array.from({ length: count * count }, (_, index) => {
+      const row = Math.floor(index / count) + 1;
+      const column = index % count + 1;
+      return {
+        id: `${side}-R${row}-C${column}`,
+        wall: side,
+        wallIndex,
+        row,
+        column,
+        tangent: -wall + (column - 0.5) * width / count,
+        y: floor + (row - 0.5) * height / count,
+        panelWidth,
+        panelHeight,
+      };
+    })
+  );
+}
+
+function sampleTarget(tile, avatar) {
+  const origin = [avatar[0], tile.y, avatar[1]];
+  origin[tile.wallIndex === 0 ? 0 : 2] += tile.tangent;
+  const direction = tile.wallIndex === 0 ? [0, 0, -1] : [-1, 0, 0];
+  const depth = Math.min(...shapes.map(shape => hitShape(origin, direction, shape)));
+  // Keep the ideal rectangular panels apart near the corner in the preview.
+  const cornerClearance = Math.max(0, (tile.tangent + wall - tile.panelWidth / 2 - 0.015) / worldPerMm);
+  const travelLimit = Math.floor(10 * Math.min(maxStroke, cornerClearance));
+  return clamp(Math.round(10 * (wall - depth) / worldPerMm), 0, travelLimit) / 10;
+}
+
+function sampleLayout(layout, avatar) {
+  return layout.map(tile => ({ ...tile, targetMm: sampleTarget(tile, avatar) }));
+}
+
+const commandTopic = 'ipc/cave/v1/command';
+const statusTopic = 'ipc/cave/v1/status';
+
+function makeCommand(tiles, session, sequence, now = Date.now()) {
+  return {
+    schema: 'ipc.cave.target.v1',
+    mode: 'simulation',
+    session,
+    sequence,
+    sentAtMs: now,
+    expiresAtMs: now + 4000,
+    channels: tiles.map(({ id, wall, row, column, targetMm }) => ({ id, wall, row, column, targetMm })),
+  };
+}
+
+
+const vertexSource = `#version 300 es
+in vec3 position;
+in vec4 paint;
+in vec3 offset;
+uniform mat4 viewProjection;
+out vec3 point;
+out vec4 color;
+void main() {
+  point = position + offset;
+  color = paint;
+  gl_Position = viewProjection * vec4(point, 1.0);
+}`;
+
+const fragmentSource = `#version 300 es
+precision highp float;
+in vec3 point;
+in vec4 color;
+uniform vec3 projectionEye;
+uniform vec3 sceneProjectionEye;
+uniform vec4 shapeBounds[3];
+uniform vec4 shapeColor[3];
+out vec4 pixel;
+
+vec3 ground(vec3 p, vec3 base) {
+  vec2 grid = abs(fract(p.xz * 2.0 - 0.5) - 0.5) / max(fwidth(p.xz * 2.0), vec2(0.001));
+  return base + vec3(0.075) * (1.0 - min(min(grid.x, grid.y), 1.0));
+}
+
+vec2 slab(vec3 origin, vec3 direction, vec3 low, vec3 high) {
+  vec2 result = vec2(0.0, 100.0);
+  for (int i = 0; i < 3; i++) {
+    if (abs(direction[i]) < 0.00001) {
+      if (origin[i] < low[i] || origin[i] > high[i]) return vec2(100.0, -1.0);
+    } else {
+      float a = (low[i] - origin[i]) / direction[i];
+      float b = (high[i] - origin[i]) / direction[i];
+      result.x = max(result.x, min(a, b));
+      result.y = min(result.y, max(a, b));
+    }
+  }
+  return result;
+}
+
+vec3 projectScene(vec3 origin, vec3 direction) {
+  float nearest = 100.0;
+  vec3 shade = mix(vec3(0.22, 0.34, 0.36), vec3(0.54, 0.71, 0.70), max(direction.y, 0.0));
+  if (direction.y < -0.0001) {
+    nearest = min(100.0, -origin.y / direction.y);
+    shade = ground(origin + direction * nearest, vec3(0.29, 0.38, 0.35));
+  }
+  for (int i = 0; i < 3; i++) {
+    vec4 bounds = shapeBounds[i];
+    float h = shapeColor[i].a;
+    vec3 local = origin - vec3(bounds.x, 0.0, bounds.y);
+    vec2 interval = slab(local, direction, vec3(-bounds.z, 0.0, -bounds.w), vec3(bounds.z, h, bounds.w));
+    if (i == 1) {
+      float a = dot(direction.xz, direction.xz);
+      float b = dot(local.xz, direction.xz);
+      float c = dot(local.xz, local.xz) - bounds.z * bounds.z;
+      float d = b * b - a * c;
+      if (a > 0.00001) {
+        if (d < 0.0) continue;
+        interval.x = max(interval.x, (-b - sqrt(d)) / a);
+        interval.y = min(interval.y, (-b + sqrt(d)) / a);
+      } else if (c > 0.0) continue;
+    }
+    if (i == 2) {
+      float slope = h / (2.0 * bounds.w);
+      float offset = local.y - slope * (local.z + bounds.w);
+      float rate = direction.y - slope * direction.z;
+      if (rate > 0.00001) interval.y = min(interval.y, -offset / rate);
+      else if (rate < -0.00001) interval.x = max(interval.x, -offset / rate);
+      else if (offset > 0.0) continue;
+    }
+    if (interval.x > interval.y || interval.x >= nearest) continue;
+    nearest = interval.x;
+    vec3 hit = local + direction * nearest;
+    vec3 normal;
+    if (abs(hit.y - h) < 0.001) normal = vec3(0.0, 1.0, 0.0);
+    else if (i == 1) normal = normalize(vec3(hit.x, 0.0, hit.z));
+    else if (i == 2 && abs(hit.y - h * (hit.z + bounds.w) / (2.0 * bounds.w)) < 0.001) {
+      normal = normalize(vec3(0.0, 1.0, -h / (2.0 * bounds.w)));
+    } else if (abs(abs(hit.x) - bounds.z) < 0.001) normal = vec3(sign(hit.x), 0.0, 0.0);
+    else normal = vec3(0.0, 0.0, sign(hit.z));
+    float light = 0.70 + 0.32 * max(0.0, dot(normal, normalize(vec3(0.45, 0.9, 0.65))));
+    float stripe = 0.94 + 0.06 * smoothstep(0.10, 0.20, fract(hit.y * 4.0));
+    shade = shapeColor[i].rgb * light * stripe;
+  }
+  return shade;
+}
+
+void main() {
+  vec3 shade = color.rgb;
+  if (color.a > 1.5) shade = ground(point, shade);
+  else if (color.a > 0.5) shade = projectScene(sceneProjectionEye, normalize(point - projectionEye));
+  pixel = vec4(shade, 1.0);
+}`;
+
+const sub = (a, b) => a.map((value, i) => value - b[i]);
+const add = (a, b) => a.map((value, i) => value + b[i]);
+const scale = (a, factor) => a.map(value => value * factor);
+const normal = a => scale(a, 1 / Math.hypot(...a));
+const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const shade = (color, light) => [...color.slice(0, 3).map(channel => channel * light), 0];
+
+function viewProjection(eye, target, aspect, fov, roll) {
+  const z = normal(sub(eye, target));
+  const right = normal(cross([0, 1, 0], z));
+  const up = cross(z, right);
+  const x = add(scale(right, Math.cos(roll)), scale(up, Math.sin(roll)));
+  const y = cross(z, x);
+  const view = [
+    x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0,
+    -dot(x, eye), -dot(y, eye), -dot(z, eye), 1,
+  ];
+  const f = 1 / Math.tan(fov / 2);
+  const near = 0.025;
+  const far = 75;
+  const a = (far + near) / (near - far);
+  const b = 2 * far * near / (near - far);
+  const matrix = [];
+  for (let column = 0; column < 4; column++) {
+    const j = column * 4;
+    matrix.push(view[j] * f / aspect, view[j + 1] * f, view[j + 2] * a + view[j + 3] * b, -view[j + 2]);
+  }
+  return new Float32Array(matrix);
+}
+
+class Mesh {
+  vertices = [];
+
+  triangle(a, b, c, color) {
+    this.vertices.push(...a, ...color, ...b, ...color, ...c, ...color);
+  }
+
+  quad(a, b, c, d, color) {
+    this.triangle(a, b, c, color);
+    this.triangle(a, c, d, color);
+  }
+
+  box(center, size, color) {
+    const [x, y, z] = sub(center, scale(size, 0.5));
+    const [X, Y, Z] = add(center, scale(size, 0.5));
+    const a = [x, y, z], b = [X, y, z], c = [X, Y, z], d = [x, Y, z];
+    const e = [x, y, Z], f = [X, y, Z], g = [X, Y, Z], h = [x, Y, Z];
+    this.quad(e, f, g, h, shade(color, 0.82));
+    this.quad(b, a, d, c, shade(color, 0.65));
+    this.quad(f, b, c, g, shade(color, 0.72));
+    this.quad(a, e, h, d, shade(color, 0.75));
+    this.quad(h, g, c, d, shade(color, 1));
+    this.quad(a, b, f, e, shade(color, 0.49));
+  }
+
+  cylinder(center, radius, length, color, sides = 32) {
+    const [x, z] = center;
+    for (let i = 0; i < sides; i++) {
+      const first = i * 2 * Math.PI / sides;
+      const second = (i + 1) * 2 * Math.PI / sides;
+      const a = [x + radius * Math.cos(first), 0, z + radius * Math.sin(first)];
+      const b = [x + radius * Math.cos(second), 0, z + radius * Math.sin(second)];
+      const A = [a[0], length, a[2]];
+      const B = [b[0], length, b[2]];
+      const light = 0.72 + 0.16 * Math.cos(first - 0.8);
+      this.quad(a, b, B, A, shade(color, light));
+      this.triangle(A, B, [x, length, z], shade(color, 1));
+    }
+  }
+}
+
+function drawWorld(avatar, showAvatar) {
+  const mesh = new Mesh();
+  mesh.quad([-30, 0, -30], [30, 0, -30], [30, 0, 30], [-30, 0, 30], [0.20, 0.27, 0.25, 2]);
+  for (const shape of shapes) {
+    const [x, z] = shape.center;
+    const [dx, dz] = shape.half;
+    const h = shape.height;
+    if (shape.kind === 0) mesh.box([x, h / 2, z], [dx * 2, h, dz * 2], shape.color);
+    if (shape.kind === 1) mesh.cylinder([x, z], dx, h, shape.color);
+    if (shape.kind === 2) {
+      const a = [x - dx, 0, z - dz], b = [x + dx, 0, z - dz];
+      const c = [x + dx, 0, z + dz], d = [x - dx, 0, z + dz];
+      const e = [x + dx, h, z + dz], f = [x - dx, h, z + dz];
+      mesh.quad(a, b, e, f, shade(shape.color, 1));
+      mesh.quad(d, c, e, f, shade(shape.color, 0.77));
+      mesh.triangle(a, d, f, shade(shape.color, 0.68));
+      mesh.triangle(b, c, e, shade(shape.color, 0.74));
+    }
+  }
+  if (showAvatar) {
+    const [x, z] = avatar;
+    const bright = [0.80, 0.98, 0.58];
+    const ink = [0.25, 0.34, 0.30];
+    mesh.box([x, 0.94, z], [0.30, 0.53, 0.21], bright);
+    mesh.box([x, 1.39, z], [0.23, 0.24, 0.23], [0.96, 0.85, 0.65]);
+    mesh.box([x, 1.53, z], [0.26, 0.08, 0.30], ink);
+    for (const sign of [-1, 1]) {
+      mesh.box([x + sign * 0.094, 0.35, z], [0.123, 0.65, 0.135], ink);
+      mesh.box([x + sign * 0.206, 0.90, z], [0.078, 0.41, 0.10], shade(bright, 0.90));
+    }
+    const line = [0.66, 0.88, 0.47];
+    mesh.box([x, 0.022, z - wall], [width, 0.024, 0.034], line);
+    mesh.box([x - wall, 0.022, z], [0.034, 0.024, width], line);
+  }
+  return mesh.vertices;
+}
+
+function setOnWall(side, tangent, y, depth) {
+  return side === 0 ? [tangent, y, depth - wall] : [depth - wall, y, tangent];
+}
+
+function panelCorners(tile, millimeters) {
+  const e = tile.panelWidth / 2;
+  const f = tile.panelHeight / 2;
+  const depth = millimeters * worldPerMm;
+  return [
+    setOnWall(tile.wallIndex, tile.tangent - e, tile.y - f, depth),
+    setOnWall(tile.wallIndex, tile.tangent + e, tile.y - f, depth),
+    setOnWall(tile.wallIndex, tile.tangent + e, tile.y + f, depth),
+    setOnWall(tile.wallIndex, tile.tangent - e, tile.y + f, depth),
+  ];
+}
+
+function addPanel(mesh, tile, depth, thickness, projected) {
+  const plate = [tile.panelWidth, tile.panelHeight, thickness];
+  const size = tile.wallIndex === 0 ? plate : [plate[2], plate[1], plate[0]];
+  mesh.box(
+    setOnWall(tile.wallIndex, tile.tangent, tile.y, depth * worldPerMm - thickness / 2),
+    size,
+    projected ? [0.39, 0.55, 0.45] : [0.48, 0.57, 0.53],
+  );
+  if (projected) mesh.quad(...panelCorners(tile, depth + 0.10), [0, 0, 0, 1]);
+}
+
+function drawCave(tiles, projected) {
+  const mesh = new Mesh();
+  const teal = [0.28, 0.40, 0.37];
+  const metal = [0.48, 0.57, 0.53];
+  mesh.box([0, -0.05, 0], [2.48, 0.12, 2.48], [0.24, 0.31, 0.28]);
+  mesh.quad([-1.14, 0.011, -1.14], [1.14, 0.011, -1.14], [1.14, 0.011, 1.14], [-1.14, 0.011, 1.14], [0.26, 0.34, 0.30, 2]);
+  for (const side of [0, 1]) {
+    for (const x of [-wall, wall]) {
+      mesh.box(setOnWall(side, x, floor + height / 2, -0.24), [0.075, height + 0.14, 0.075], metal);
+    }
+    for (let row = 0; row <= 3; row++) {
+      const size = side === 0 ? [width + 0.15, 0.058, 0.095] : [0.095, 0.058, width + 0.15];
+      mesh.box(setOnWall(side, 0, floor + height * row / 3, -0.25), size, teal);
+    }
+  }
+  for (const tile of tiles) {
+    const depth = projected ? tile.targetMm : 0;
+    const extension = depth * worldPerMm;
+    mesh.box(setOnWall(tile.wallIndex, tile.tangent, tile.y, -0.24), [0.20, 0.23, 0.20], [0.24, 0.39, 0.35]);
+    const shaft = [0.049, 0.049, 0.049];
+    shaft[tile.wallIndex === 0 ? 2 : 0] = extension + 0.19;
+    mesh.box(setOnWall(tile.wallIndex, tile.tangent, tile.y, (extension - 0.19) / 2), shaft, metal);
+    addPanel(mesh, tile, depth, 0.052, projected);
+  }
+  return mesh.vertices;
+}
+
+function compile(gl, source, type) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+  return shader;
+}
+
+const background = {
+  world: [0.115, 0.19, 0.177],
+  coarse: [0.115, 0.17, 0.16],
+  fine: [0.111, 0.165, 0.158],
+  monitor: [0.115, 0.149, 0.149],
+};
+
+function createRenderer(canvas, surfaces) {
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: true });
+  if (!gl) throw Error('WebGL 2를 사용할 수 없습니다. Chrome 또는 Edge의 하드웨어 가속 설정을 확인해 주세요.');
+  const program = gl.createProgram();
+  const vertex = compile(gl, vertexSource, gl.VERTEX_SHADER);
+  const fragment = compile(gl, fragmentSource, gl.FRAGMENT_SHADER);
+  gl.attachShader(program, vertex);
+  gl.attachShader(program, fragment);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  gl.deleteShader(vertex);
+  gl.deleteShader(fragment);
+  gl.useProgram(program);
+  gl.enable(gl.DEPTH_TEST);
+
+  const location = name => gl.getUniformLocation(program, name);
+  const matrixLocation = location('viewProjection');
+  const projectionEyeLocation = location('projectionEye');
+  const sceneProjectionEyeLocation = location('sceneProjectionEye');
+  gl.uniform4fv(location('shapeBounds[0]'), shapes.flatMap(shape => [...shape.center, ...shape.half]));
+  gl.uniform4fv(location('shapeColor[0]'), shapes.flatMap(shape => [...shape.color, shape.height]));
+
+  const positionLocation = gl.getAttribLocation(program, 'position');
+  const paintLocation = gl.getAttribLocation(program, 'paint');
+  const offsetLocation = gl.getAttribLocation(program, 'offset');
+
+  function createGeometry() {
+    const vao = gl.createVertexArray();
+    const buffer = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.enableVertexAttribArray(positionLocation);
+    gl.vertexAttribPointer(positionLocation, 3, gl.FLOAT, false, 28, 0);
+    gl.enableVertexAttribArray(paintLocation);
+    gl.vertexAttribPointer(paintLocation, 4, gl.FLOAT, false, 28, 12);
+    return { vao, buffer, count: 0 };
+  }
+
+  function upload(geometry, vertices, usage = gl.DYNAMIC_DRAW) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, geometry.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), usage);
+    geometry.count = vertices.length / 7;
+  }
+
+  function drawGeometry(geometry) {
+    gl.bindVertexArray(geometry.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, geometry.count);
+  }
+
+  const buffers = Object.fromEntries(surfaces.map(surface => [surface.dataset.view, createGeometry()]));
+  const marker = createGeometry();
+  const markerMesh = new Mesh();
+  markerMesh.box([0, 0, 0], [0.065, 0.065, 0.065], [0.84, 0.96, 0.50]);
+  // A constant attribute gives uninstanced meshes a zero offset. The eye marker uses the same attribute.
+  upload(marker, markerMesh.vertices, gl.STATIC_DRAW);
+  upload(buffers.fine, drawCave([], true), gl.STATIC_DRAW);
+
+  const fineWalls = [0, 1].map(() => {
+    const geometry = createGeometry();
+    const instances = gl.createBuffer();
+    gl.bindVertexArray(geometry.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, instances);
+    gl.enableVertexAttribArray(offsetLocation);
+    gl.vertexAttribPointer(offsetLocation, 3, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribDivisor(offsetLocation, 1);
+    return { geometry, instances, count: 0 };
+  });
+  let lastWorld = '';
+  let lastCoarse;
+
+  function updateFine(tiles) {
+    // Tile geometry is shared by all panels on each wall; only panel translations change.
+    const count = tiles.length / fineWalls.length;
+    for (const [side, batch] of fineWalls.entries()) {
+      const start = side * count;
+      if (!batch.count) {
+        const mesh = new Mesh();
+        addPanel(mesh, { ...tiles[start], tangent: 0, y: 0 }, 0, 0.021, true);
+        upload(batch.geometry, mesh.vertices, gl.STATIC_DRAW);
+        batch.count = count;
+      }
+      const offsets = new Float32Array(count * 3);
+      for (let index = 0; index < count; index++) {
+        const { tangent, y, targetMm } = tiles[start + index];
+        const depth = targetMm * worldPerMm;
+        offsets.set(side === 0 ? [tangent, y, depth] : [depth, y, tangent], index * 3);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, batch.instances);
+      gl.bufferData(gl.ARRAY_BUFFER, offsets, gl.DYNAMIC_DRAW);
+    }
+  }
+
+  return function render(state, coarse, fine) {
+    const page = canvas.getBoundingClientRect();
+    const pixelRatio = Math.min(devicePixelRatio, 1.5);
+    const w = Math.round(page.width * pixelRatio);
+    const h = Math.round(page.height * pixelRatio);
+    if (!w || !h) return;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const observer = state.camera === 'eye';
+    const eyes = getEyePositions(state.avatar, state.headPosition, state.correction);
+    const worldKey = [state.avatar, state.camera].join();
+    if (lastWorld !== worldKey) {
+      upload(buffers.world, drawWorld(state.avatar, !observer));
+      lastWorld = worldKey;
+    }
+    if (!lastCoarse) upload(buffers.monitor, drawCave(coarse, false), gl.STATIC_DRAW);
+    if (lastCoarse !== coarse) {
+      upload(buffers.coarse, drawCave(coarse, true));
+      updateFine(fine);
+      lastCoarse = coarse;
+    }
+    gl.uniform3fv(projectionEyeLocation, eyes.projection);
+    gl.uniform3fv(sceneProjectionEyeLocation, eyes.sceneProjection);
+    const { yaw, elevation, zoom } = state.orbit;
+    const direction = cameraDirection(yaw, elevation);
+    const angles = state.headAngles;
+    const look = state.look;
+    const gaze = cameraDirection(look.yaw + angles.yaw, clamp(look.elevation + angles.pitch, -1.50, 1.50));
+    const fov = observer ? 2 * Math.atan(Math.tan(1.48 / 2) * look.zoom) : 0.69;
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.SCISSOR_TEST);
+    for (const surface of surfaces) {
+      const name = surface.dataset.view;
+      const rect = surface.getBoundingClientRect();
+      const sx = Math.round((rect.left - page.left) * pixelRatio);
+      const sy = Math.round((page.bottom - rect.bottom) * pixelRatio);
+      const sw = Math.round((rect.right - page.left) * pixelRatio) - sx;
+      const sh = Math.round((page.bottom - rect.top) * pixelRatio) - sy;
+      if (sw < 1 || sh < 1) continue;
+      gl.scissor(sx, sy, sw, sh);
+      gl.viewport(sx, sy, sw, sh);
+      gl.clearColor(...background[name], 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const aspect = sw / sh;
+      const anchor = name === 'world'
+        ? [state.avatar[0] - 0.34, 0.86, state.avatar[1] - 0.51]
+        : [-0.17, 1.14, -0.15];
+      // Keep the same orbit angle and zoom. Widen the narrow monitor's camera.
+      const distance = (name === 'world' ? 5.7 : 5.1) * zoom * Math.max(1, 1.08 / aspect);
+      const from = observer ? (name === 'world' ? eyes.sceneViewer : eyes.viewer) : add(anchor, scale(direction, distance));
+      const target = observer ? add(from, gaze) : anchor;
+      gl.uniformMatrix4fv(matrixLocation, false, viewProjection(from, target, aspect, fov, observer ? angles.roll : 0));
+      drawGeometry(buffers[name]);
+      if (name === 'fine') {
+        for (const { geometry, count } of fineWalls) {
+          gl.bindVertexArray(geometry.vao);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, geometry.count, count);
+        }
+      }
+      if (!observer && (name === 'coarse' || name === 'fine')) {
+        gl.vertexAttrib3f(offsetLocation, ...eyes.viewer);
+        drawGeometry(marker);
+        gl.vertexAttrib3f(offsetLocation, 0, 0, 0);
+      }
+    }
+  };
+}
+
+function cameraDirection(yaw, elevation) {
+  const horizontal = Math.cos(elevation);
+  return [Math.sin(yaw) * horizontal, Math.sin(elevation), Math.cos(yaw) * horizontal];
+}
+
+
+const libraryUrl = 'https://cdn.jsdelivr.net/npm/mqtt@5.16.0/dist/mqtt.min.js';
+
+function loadMqtt() {
+  if (globalThis.mqtt?.connect) return Promise.resolve(globalThis.mqtt);
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    const fail = () => {
+      clearTimeout(timeout);
+      script.remove();
+      reject(new Error('MQTT.js를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'));
+    };
+    const timeout = setTimeout(fail, 8000);
+    script.src = libraryUrl;
+    script.onerror = fail;
+    script.onload = () => {
+      clearTimeout(timeout);
+      if (globalThis.mqtt?.connect) resolve(globalThis.mqtt);
+      else fail();
+    };
+    document.head.append(script);
+  });
+}
+
+async function openMqtt(address, onConnection, onStatus) {
+  let url;
+  try {
+    url = new URL(address);
+  } catch {
+    throw new Error('ws:// 또는 wss:// 형식의 브로커 주소를 입력해 주세요.');
+  }
+  if (url.protocol !== 'ws:' && url.protocol !== 'wss:') {
+    throw new Error('브로커의 MQTT WebSocket 주소(ws:// 또는 wss://)가 필요합니다.');
+  }
+  if (location.protocol === 'https:' && url.protocol !== 'wss:') {
+    throw new Error('HTTPS 화면에서는 wss:// 주소를 사용해 주세요.');
+  }
+
+  const mqtt = await loadMqtt();
+  const client = mqtt.connect(url.href, {
+    protocolVersion: 4,
+    reconnectPeriod: 0,
+    connectTimeout: 5000,
+    queueQoSZero: false,
+  });
+  client.on('connect', () => {
+    client.subscribe(statusTopic, { qos: 0 }, (error, granted) => {
+      if (!client.connected) return;
+      if (error || granted?.[0]?.qos !== 0) {
+        onConnection('연결됨 · 응답 토픽 구독 실패', false);
+      } else {
+        onConnection('브로커 연결됨 · 모의 장치 응답 수신 대기', true);
+      }
+    });
+  });
+  client.on('message', (topic, payload, packet) => {
+    if (topic === statusTopic && !packet.retain) onStatus(payload.toString());
+  });
+  client.on('close', () => onConnection('브로커 연결 종료 · 연결 해제 후 다시 시도', false));
+  client.on('error', error => onConnection(`MQTT 연결 오류 · ${error.message}`, false));
+  return client;
+}
+
+function readSimulationAck(payload, command, now = Date.now()) {
+  if (!command || now >= command.expiresAtMs) return null;
+  let ack;
+  try {
+    ack = JSON.parse(payload);
+  } catch {
+    return null;
+  }
+  if (ack?.schema !== 'ipc.cave.status.v1' || ack.mode !== 'simulation' || ack.session !== command.session
+      || ack.sequence !== command.sequence || typeof ack.accepted !== 'boolean') return null;
+  return ack;
+}
+
+
+const byId = id => document.getElementById(id);
+const surfaces = [...document.querySelectorAll('[data-view]')];
+const presetButtons = [...document.querySelectorAll('[data-preset]')];
+const cameraButtons = [...document.querySelectorAll('[data-camera]')];
+const correctionButtons = [...document.querySelectorAll('[data-correction]')];
+const poseInputs = [...document.querySelectorAll('[data-position], [data-angle]')];
+const dialog = byId('transport');
+const coarseLayout = makeLayout(coarseResolution);
+const fineLayout = makeLayout(fineResolution);
+const session = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+
+function initialState() {
+  return {
+    avatar: [...presets.cylinder],
+    camera: 'overview',
+    headPosition: [0, 0, 0],
+    headAngles: { yaw: 0, pitch: 0, roll: 0 },
+    correction: true,
+    orbit: { yaw: 0.62, elevation: 0.54, zoom: 1 },
+    look: { yaw: Math.PI + Math.atan(0.60), elevation: -0.18, zoom: 1 },
+  };
+}
+
+let state = initialState();
+let coarse;
+let fine;
+let render;
+let frame = 0;
+let lastFrame = 0;
+let drag;
+let sequence = 0;
+const keys = new Set();
+const keyDirections = {
+  KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
+  KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
+};
+const cells = coarseLayout.map(tile => {
+  if (tile.row === 1 && tile.column === 1) {
+    const grid = document.createElement('div');
+    grid.className = 'wall-grid';
+    const label = document.createElement('b');
+    label.textContent = tile.wall;
+    grid.append(label);
+    byId('channel-grid').append(grid);
+  }
+  const cell = document.createElement('span');
+  cell.className = 'channel';
+  cell.style.gridRow = coarseResolution + 1 - tile.row;
+  cell.style.gridColumn = tile.column + 1;
+  byId('channel-grid').lastElementChild.append(cell);
+  return cell;
+});
+
+function showCommand(command) {
+  const json = JSON.stringify(command, null, 2);
+  byId('payload').textContent = json;
+  return json;
+}
+
+function updateTargets() {
+  coarse = sampleLayout(coarseLayout, state.avatar);
+  fine = sampleLayout(fineLayout, state.avatar);
+  coarse.forEach(({ id, targetMm }, index) => {
+    const value = targetMm.toFixed(1);
+    cells[index].textContent = value;
+    cells[index].title = `${id} · ${value} mm`;
+    cells[index].style.setProperty('--heat', `${100 * targetMm / maxStroke}%`);
+  });
+  byId('avatar-pos').textContent = `X ${state.avatar[0].toFixed(2)} · Z ${state.avatar[1].toFixed(2)}`;
+  byId('peak').textContent = `최대 ${Math.max(...coarse.map(tile => tile.targetMm)).toFixed(1)} mm`;
+  if (dialog.open) showCommand(makeCommand(coarse, session, sequence + 1));
+}
+
+function updateButtons(buttons, property, value) {
+  for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset[property] === value));
+}
+
+function move(dx, dz) {
+  const [x, z] = state.avatar;
+  const nextX = canStand(x + dx, z) ? x + dx : x;
+  const nextZ = canStand(nextX, z + dz) ? z + dz : z;
+  if (nextX === x && nextZ === z) return;
+  state.avatar = [nextX, nextZ];
+  updateButtons(presetButtons, 'preset', '');
+  updateTargets();
+  requestRender();
+}
+
+function draw(time) {
+  frame = 0;
+  if (keys.size) {
+    const dt = lastFrame ? Math.min((time - lastFrame) / 1000, 0.05) : 0;
+    lastFrame = time;
+    const directions = [...keys].map(key => keyDirections[key]);
+    const x = Math.sign(directions.reduce((sum, direction) => sum + direction[0], 0));
+    const z = Math.sign(directions.reduce((sum, direction) => sum + direction[1], 0));
+    const speed = 1.55 * dt / (Math.hypot(x, z) || 1);
+    move(x * speed, z * speed);
+  } else {
+    lastFrame = 0;
+  }
+  render?.(state, coarse, fine);
+  if (keys.size) requestRender();
+}
+
+function requestRender() {
+  if (!frame) frame = requestAnimationFrame(draw);
+}
+
+for (const button of presetButtons) {
+  button.addEventListener('click', () => {
+    state.avatar = [...presets[button.dataset.preset]];
+    updateButtons(presetButtons, 'preset', button.dataset.preset);
+    updateTargets();
+    requestRender();
+  });
+}
+
+for (const button of cameraButtons) {
+  button.addEventListener('click', () => {
+    state.camera = button.dataset.camera;
+    updateCameraControls();
+    requestRender();
+  });
+}
+
+function updateCameraControls() {
+  updateButtons(cameraButtons, 'camera', state.camera);
+  byId('pose-hint').textContent = state.camera === 'eye'
+    ? '눈 위치를 옮긴 상태에서 보정을 껐다 켜고, 왼쪽 위의 가상 공간과 패널에서 보이는 도형을 비교하세요.'
+    : '관찰 카메라를 고정한 채 눈 위치를 옮기고 보정을 껐다 켜면 패널에 그려진 이미지의 이동을 비교할 수 있습니다.';
+}
+
+for (const button of correctionButtons) {
+  button.addEventListener('click', () => {
+    state.correction = button.dataset.correction === 'on';
+    updateButtons(correctionButtons, 'correction', button.dataset.correction);
+    requestRender();
+  });
+}
+
+function updatePoseInput(slider) {
+  const value = slider.valueAsNumber;
+  const { position, angle } = slider.dataset;
+  if (angle) {
+    state.headAngles[angle] = value * Math.PI / 180;
+  } else {
+    state.headPosition[Number(position)] = value / 100;
+  }
+  const text = angle ? `${value}°` : `${value} cm`;
+  slider.closest('label').querySelector('output').textContent = text;
+  slider.setAttribute('aria-valuetext', text);
+}
+
+for (const slider of poseInputs) {
+  updatePoseInput(slider);
+  slider.addEventListener('input', () => {
+    updatePoseInput(slider);
+    requestRender();
+  });
+}
+
+byId('reset').addEventListener('click', () => {
+  state = initialState();
+  for (const slider of poseInputs) {
+    slider.value = 0;
+    updatePoseInput(slider);
+  }
+  updateButtons(presetButtons, 'preset', 'cylinder');
+  updateCameraControls();
+  updateButtons(correctionButtons, 'correction', 'on');
+  updateTargets();
+  requestRender();
+});
+
+window.addEventListener('keydown', event => {
+  if (!Object.hasOwn(keyDirections, event.code) || event.altKey || event.ctrlKey || event.metaKey
+      || dialog.open || event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  event.preventDefault();
+  keys.add(event.code);
+  requestRender();
+});
+window.addEventListener('keyup', event => {
+  keys.delete(event.code);
+  if (!keys.size) lastFrame = 0;
+});
+window.addEventListener('blur', () => {
+  keys.clear();
+  lastFrame = 0;
+});
+
+for (const button of document.querySelectorAll('[data-move]')) {
+  button.addEventListener('click', () => {
+    const [x, z] = button.dataset.move.split(',').map(Number);
+    move(x * 0.16, z * 0.16);
+  });
+}
+
+const activeCamera = () => state.camera === 'overview' ? state.orbit : state.look;
+for (const surface of surfaces) {
+  surface.addEventListener('pointerdown', event => {
+    if (drag || event.button !== 0 || event.target.closest('button')) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    surface.setPointerCapture(event.pointerId);
+  });
+  surface.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    const camera = activeCamera();
+    const minimum = state.camera === 'overview' ? 0.07 : -1.23;
+    camera.yaw -= (event.clientX - drag.x) * 0.008;
+    camera.elevation = clamp(camera.elevation + (event.clientY - drag.y) * 0.007, minimum, 1.32);
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    requestRender();
+  });
+  surface.addEventListener('lostpointercapture', event => {
+    if (drag?.id === event.pointerId) drag = undefined;
+  });
+  surface.addEventListener('wheel', event => {
+    if (event.ctrlKey) return;
+    event.preventDefault();
+    const camera = activeCamera();
+    const delta = event.deltaY * ([1, 16, 200][event.deltaMode] ?? 1);
+    const maximum = state.camera === 'overview' ? 2.6 : 1.4;
+    camera.zoom = clamp(camera.zoom * Math.exp(delta * 0.001), 0.55, maximum);
+    requestRender();
+  }, { passive: false });
+}
+
+let connection;
+let pending;
+let ackTimer;
+
+function finishAck(message) {
+  clearTimeout(ackTimer);
+  pending = undefined;
+  byId('ack-status').textContent = message;
+}
+
+function receiveAck(payload, source) {
+  const ack = readSimulationAck(payload, pending);
+  if (ack) finishAck(`${source} · 명령 #${ack.sequence} ${ack.accepted ? '수신 확인' : '거절'}`);
+}
+
+function startCommand() {
+  const command = makeCommand(coarse, session, ++sequence);
+  finishAck(`명령 #${command.sequence} 응답 대기`);
+  pending = command;
+  ackTimer = setTimeout(() => finishAck(`명령 #${command.sequence} 응답 시간 초과`), command.expiresAtMs - command.sentAtMs);
+  return { command, json: showCommand(command) };
+}
+
+byId('inspect').addEventListener('click', () => {
+  keys.clear();
+  lastFrame = 0;
+  dialog.showModal();
+  showCommand(makeCommand(coarse, session, sequence + 1));
+});
+byId('close').addEventListener('click', () => dialog.close());
+byId('mock').addEventListener('click', () => {
+  const { command } = startCommand();
+  receiveAck(JSON.stringify({
+    schema: 'ipc.cave.status.v1',
+    mode: 'simulation',
+    session,
+    sequence: command.sequence,
+    accepted: true,
+  }), '로컬 모의 응답');
+});
+byId('download').addEventListener('click', () => {
+  const json = showCommand(makeCommand(coarse, session, ++sequence));
+  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'cave-targets.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+function showConnection(message, ready = false) {
+  byId('mqtt-status').textContent = message;
+  byId('live-badge').textContent = ready ? 'MQTT · 모의 모드' : '장치 미연결';
+  byId('send').disabled = !ready;
+}
+
+byId('connection').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (connection) {
+    connection.end(true);
+    connection = undefined;
+    if (pending) finishAck('연결 종료 · 응답 대기 취소');
+    showConnection('브로커 미연결');
+    byId('connect').textContent = '연결';
+    return;
+  }
+
+  const button = byId('connect');
+  button.disabled = true;
+  showConnection('MQTT 연결 준비 중');
+  try {
+    let client;
+    client = await openMqtt(byId('broker').value.trim(), (message, ready) => {
+      if (client !== connection) return;
+      showConnection(message, ready);
+      if (!ready && pending) finishAck('연결 끊김 · 응답 대기 취소');
+    }, payload => {
+      if (client === connection) receiveAck(payload, 'MQTT 모의 장치');
+    });
+    connection = client;
+    button.textContent = '연결 해제';
+    showConnection('브로커에 연결 중');
+  } catch (error) {
+    showConnection(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+byId('send').addEventListener('click', () => {
+  if (!connection?.connected) return;
+  const { command, json } = startCommand();
+  connection.publish(commandTopic, json, { qos: 0, retain: false }, error => {
+    if (error && pending === command) finishAck('MQTT 전송 실패');
+  });
+});
+
+const canvas = byId('renderer');
+function initRenderer() {
+  try {
+    render = createRenderer(canvas, surfaces);
+    byId('error').hidden = true;
+    requestRender();
+  } catch (error) {
+    console.error(error);
+    byId('error').textContent = '3D 화면을 초기화할 수 없습니다. 브라우저의 WebGL 2 지원을 확인해 주세요.';
+    byId('error').hidden = false;
+  }
+}
+canvas.addEventListener('webglcontextlost', event => {
+  event.preventDefault();
+  render = undefined;
+  byId('error').textContent = '3D 그래픽 연결이 끊어졌습니다. 복구를 기다리는 중입니다.';
+  byId('error').hidden = false;
+});
+canvas.addEventListener('webglcontextrestored', initRenderer);
+const resize = new ResizeObserver(requestRender);
+resize.observe(byId('views'));
+window.addEventListener('resize', requestRender);
+updateTargets();
+initRenderer();
+
+</script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <div>
+        <h1>Interactive <span>CAVE</span></h1>
+        <p>가상 표면을 움직이는 벽으로</p>
+      </div>
+      <div class="session"><span class="dot"></span> 중간 점검 <span class="muted">/</span> 모의 입력</div>
+    </header>
+
+    <section class="toolbar" aria-label="시연 제어">
+      <div class="control">
+        <span class="control-label">장면</span>
+        <div class="buttons" aria-label="아바타 시작 위치">
+          <button type="button" data-preset="box" aria-pressed="false">블록</button>
+          <button type="button" data-preset="cylinder" aria-pressed="true">원기둥</button>
+          <button type="button" data-preset="ramp" aria-pressed="false">경사면</button>
+        </div>
+      </div>
+      <div class="control">
+        <div class="buttons" aria-label="카메라 시점">
+          <button type="button" data-camera="overview" aria-pressed="true">전체 보기</button>
+          <button type="button" data-camera="eye" aria-pressed="false">눈 시점</button>
+        </div>
+        <button id="reset" class="icon-button" type="button" aria-label="시연 초기화" title="시연 초기화">↺</button>
+      </div>
+    </section>
+
+    <section class="pose-panel" aria-labelledby="pose-title">
+      <div class="pose-head">
+        <h2 id="pose-title">안경 위치 · 자세 <small>모의 입력</small></h2>
+        <div class="buttons" aria-label="패널 위치 보정">
+          <button type="button" data-correction="on" aria-pressed="true">보정 켬</button>
+          <button type="button" data-correction="off" aria-pressed="false">보정 끔</button>
+        </div>
+      </div>
+      <div class="pose-controls">
+        <div class="pose-group" role="group" aria-label="눈 위치">
+          <label><span>좌우 <output for="eye-x">0 cm</output></span><input id="eye-x" type="range" min="-50" max="50" value="0" data-position="0"></label>
+          <label><span>높이 <output for="eye-y">0 cm</output></span><input id="eye-y" type="range" min="-45" max="45" value="0" data-position="1"></label>
+          <label><span>앞뒤 <output for="eye-z">0 cm</output></span><input id="eye-z" type="range" min="-45" max="45" value="0" data-position="2"></label>
+        </div>
+        <div class="pose-group" role="group" aria-label="안경 방향">
+          <label><span>좌우 회전 <output for="head-yaw">0°</output></span><input id="head-yaw" type="range" min="-50" max="50" value="0" data-angle="yaw"></label>
+          <label><span>상하 회전 <output for="head-pitch">0°</output></span><input id="head-pitch" type="range" min="-35" max="35" value="0" data-angle="pitch"></label>
+          <label><span>좌우 기울기 <output for="head-roll">0°</output></span><input id="head-roll" type="range" min="-45" max="45" value="0" data-angle="roll"></label>
+        </div>
+      </div>
+      <p id="pose-hint">관찰 카메라를 고정한 채 눈 위치를 옮기고 보정을 껐다 켜면 패널에 그려진 이미지의 이동을 비교할 수 있습니다.</p>
+    </section>
+
+    <div id="error" class="error" role="alert" hidden></div>
+    <noscript><p class="error">시연을 열려면 JavaScript를 활성화해 주세요.</p></noscript>
+    <section id="views" class="views" aria-label="동기화된 3D 화면">
+      <canvas id="renderer" aria-hidden="true"></canvas>
+      <article class="view">
+        <header><h2>가상 공간</h2><span class="tag">테스트 장면</span></header>
+        <div class="surface" data-view="world" aria-label="아바타, 테스트 도형, 주변 표면 샘플링 영역">
+          <span class="view-label">WASD · 방향키로 이동</span>
+          <output id="avatar-pos" class="position"></output>
+          <div class="move" aria-label="아바타 이동">
+            <button type="button" data-move="0,-1" aria-label="앞으로">↑</button>
+            <button type="button" data-move="-1,0" aria-label="왼쪽">←</button>
+            <button type="button" data-move="0,1" aria-label="뒤로">↓</button>
+            <button type="button" data-move="1,0" aria-label="오른쪽">→</button>
+          </div>
+        </div>
+      </article>
+      <article class="view">
+        <header><h2>미니어처 CAVE <small>3×3</small></h2><span class="tag accent">투영 · 이상 동작</span></header>
+        <div class="surface" data-view="coarse" aria-label="L자 18개 패널과 시점 보정 영상">
+          <span class="view-label">두 벽 · 18패널</span>
+        </div>
+      </article>
+      <article class="view">
+        <header><h2>고해상도 CAVE <small>30×30</small></h2><span class="tag accent">투영 · 이상 동작</span></header>
+        <div class="surface" data-view="fine" aria-label="같은 크기 L자 1800개 패널과 시점 보정 영상">
+          <span class="view-label">두 벽 · 1,800패널</span>
+        </div>
+      </article>
+      <article class="view monitor">
+        <header><h2>하드웨어 모니터</h2><span id="live-badge" class="tag">장치 미연결</span></header>
+        <div class="monitor-body">
+          <div class="surface" data-view="monitor" aria-label="미연결 상태의 미니어처 모형">
+            <span class="view-label">정지 모형 · 실측값 없음</span>
+          </div>
+          <div class="channels">
+            <div class="channels-head"><strong>목표 변위</strong><span>mm</span></div>
+            <div id="channel-grid" aria-label="두 벽의 18채널 목표 변위"></div>
+            <p class="axis-label">A: Z− · B: X− · R1은 맨 아래</p>
+            <div class="channel-foot">
+              <button id="inspect" type="button" aria-haspopup="dialog">명령 · MQTT</button>
+              <span id="peak"></span>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+    <footer><span><b>드래그</b> 네 화면 회전 <span class="divider">/</span> <b>휠</b> 확대·축소</span><span>가로 55 mm · 세로 70 mm 피치 <span class="divider">/</span> 목표 전진 0–30 mm</span></footer>
+  </main>
+
+  <dialog id="transport" aria-labelledby="transport-title">
+    <div class="dialog-head"><h2 id="transport-title">18채널 명령 · MQTT</h2><button type="button" id="close" aria-label="닫기">✕</button></div>
+    <dl class="topics"><dt>명령</dt><dd><code>ipc/cave/v1/command</code></dd><dt>응답</dt><dd><code>ipc/cave/v1/status</code></dd></dl>
+    <label for="broker">브로커 WebSocket 주소</label>
+    <form class="connection" id="connection"><input id="broker" type="text" inputmode="url" placeholder="ws://127.0.0.1:9001" spellcheck="false"><button id="connect" type="submit">연결</button><button id="send" type="button" disabled>MQTT 전송</button></form>
+    <p id="mqtt-status" role="status">브로커 미연결</p>
+    <p id="ack-status" role="status">응답 대기</p>
+    <label for="payload">명령 미리보기</label>
+    <pre id="payload" tabindex="0"></pre>
+    <div class="buttons"><button id="mock" type="button">로컬 모의 응답</button><button id="download" type="button">JSON 다운로드</button></div>
+  </dialog>
+</body>
+</html>

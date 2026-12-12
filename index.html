@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101416">
+  <meta name="cave-build" content="20261213-final-hardware-v1">
   <title>Interactive CAVE</title>
   <link rel="icon" href="data:,">
   <style>
@@ -143,6 +144,10 @@ main {max-width:2080px;padding:18px 22px 12px;}
 @media(max-width:610px){main{padding:14px 12px;}.views .surface{height:255px;}.face-stage{height:390px;}.sensor-details{grid-template-columns:auto 1fr auto 1fr;}.toolbar{padding:8px;}.face-views{gap:4px;}h2{font-size:.88rem;}}
 
 .face-credit{position:absolute;right:8px;bottom:9px;color:#4c6261;font-size:9px;line-height:1.35;background:#edf1f0dc;padding:2px 4px;max-width:60%;text-align:right;}.face-credit a{color:inherit;}
+.surface{cursor:crosshair;}.surface.pointer-locked{outline:2px solid var(--mint);outline-offset:-2px;}
+.channel{font-size:.6rem;min-height:32px;text-align:center;padding:3px;overflow-wrap:anywhere;}
+#hardware-status{font-size:.7rem;color:var(--muted);margin:0;}#hardware-actual{overflow-wrap:anywhere;}
+#hardware-stop{border-color:#bd866e;}#hardware-arm{background:#c9ec9e;color:#172019;}
 
 </style>
   <script type="module">
@@ -157,11 +162,22 @@ const maxStroke = 30;
 const referenceEye = [0, 1.56, 0.32];
 const coarseResolution = 2;
 const fineResolution = 30;
-const shapes = [
+const originalShapes = [
   { kind: 0, center: [-0.72, -0.73], half: [0.49, 0.49], height: 1.42, color: [0.74, 0.51, 0.34] },
   { kind: 1, center: [1.18, -0.52], half: [0.67, 0.67], height: 1.85, color: [0.42, 0.73, 0.63] },
   { kind: 2, center: [-0.76, 1.78], half: [0.52, 0.75], height: 1.58, color: [0.57, 0.59, 0.83] },
 ];
+const cubeShapes = [-0.48, 0.48].flatMap((x,column) => [0.44, 1.64].map((baseY,row) => ({
+  kind: 0, center: [x, -1.02 - 0.12 * ((column + row) % 2)], half: [0.28, 0.28],
+  height: 0.56, baseY, color: row ? [0.52,0.70,0.86] : [0.82,0.61,0.38],
+})));
+const shapes = originalShapes.slice();
+function selectScene(name) {
+  if (!['original','cubes'].includes(name)) throw new Error('알 수 없는 장면');
+  // Keep the exported array stable for both ESM and the standalone bundle.
+  shapes.splice(0, shapes.length, ...(name === 'cubes' ? cubeShapes : originalShapes));
+  return shapes;
+}
 const presets = {
   box: [0.24, 0.24],
   cylinder: [1.26, 0.87],
@@ -201,7 +217,8 @@ function boxInterval(origin, direction, low, high) {
 function hitShape(origin, direction, shape) {
   const [x, z] = shape.center;
   const [halfX, halfZ] = shape.half;
-  const interval = boxInterval(origin, direction, [x - halfX, 0, z - halfZ], [x + halfX, shape.height, z + halfZ]);
+  const baseY = shape.baseY ?? 0;
+  const interval = boxInterval(origin, direction, [x - halfX, baseY, z - halfZ], [x + halfX, baseY + shape.height, z + halfZ]);
   if (!interval) return Infinity;
   let [entry, exit] = interval;
   if (shape.kind === 1) {
@@ -218,7 +235,7 @@ function hitShape(origin, direction, shape) {
   }
   if (shape.kind === 2) {
     const slope = shape.height / (2 * halfZ);
-    const offset = origin[1] - slope * (origin[2] - z + halfZ);
+    const offset = origin[1] - baseY - slope * (origin[2] - z + halfZ);
     const rate = direction[1] - slope * direction[2];
     if (rate > 1e-8) exit = Math.min(exit, -offset / rate);
     else if (rate < -1e-8) entry = Math.max(entry, -offset / rate);
@@ -291,7 +308,35 @@ function makeCommand(tiles, session, sequence, now = Date.now()) {
   };
 }
 
-return { pitch, width, height, floor, wall, worldPerMm, maxStroke, coarseResolution, fineResolution, shapes, presets, clamp, getEyePositions, canStand, makeLayout, sampleTarget, sampleLayout, commandTopic, statusTopic, makeCommand };
+return { pitch, width, height, floor, wall, worldPerMm, maxStroke, coarseResolution, fineResolution, shapes, selectScene, presets, clamp, getEyePositions, canStand, makeLayout, sampleTarget, sampleLayout, commandTopic, statusTopic, makeCommand };
+})();
+const hardwareModule = (() => {
+const { clamp, maxStroke } = modelModule;
+
+const hardwareTopic = 'ipc/cave/v1/hardware/command';
+const hardwareStatusTopic = 'ipc/cave/v1/hardware/status';
+const hardwareSchema = 'ipc.cave.hardware.command.v1';
+const hardwareStatusSchema = 'ipc.cave.hardware.status.v1';
+const servoLimits = { min: 600, max: 2150 };
+// R1 is the bottom row; CH0/CH1 are the top row, viewed from the front.
+const channelForTile = tile => (2 - tile.row) * 2 + tile.column - 1;
+function pulseForTarget(mm) {
+  if (!Number.isFinite(mm)) throw new Error('유효한 목표 변위가 필요합니다.');
+  return Math.round(servoLimits.min + (servoLimits.max - servoLimits.min) * clamp(mm / maxStroke, 0, 1));
+}
+function normalizedChannels(tiles) {
+  const channels = tiles.filter(t => t.wall === 'A').map(t => ({
+    channel: channelForTile(t), id: t.id, targetMm: t.targetMm, pulseUs: pulseForTarget(t.targetMm),
+  })).sort((a,b) => a.channel - b.channel);
+  if (channels.length !== 4 || channels.some((c,i) => c.channel !== i)) throw new Error('A면 2×2 네 채널이 필요합니다.');
+  return channels;
+}
+function makeHardwareCommand(tiles, deviceSession, session, sequence, action, armId, now = Date.now()) {
+  return { schema: hardwareSchema, deviceSession, session, sequence, action, armId,
+    sentAtMs: now, expiresAtMs: now + 750, channels: normalizedChannels(tiles) };
+}
+
+return { hardwareTopic, hardwareStatusTopic, hardwareSchema, hardwareStatusSchema, servoLimits, channelForTile, pulseForTarget, normalizedChannels, makeHardwareCommand };
 })();
 const poseModule = (() => {
 // Coordinate convention: right handed, X right, Y up, Z backward; face looks -Z.
@@ -537,6 +582,7 @@ return { createFaceRenderer };
 })();
 const mqttModule = (() => {
 const { statusTopic } = modelModule;
+const { hardwareStatusTopic } = hardwareModule;
 
 const libraryUrl = 'https://cdn.jsdelivr.net/npm/mqtt@5.16.0/dist/mqtt.min.js';
 
@@ -588,7 +634,7 @@ async function openMqtt(address, onConnection, onStatus, options = {}) {
     ...(options.username ? { username: options.username, password: options.password ?? '' } : {}),
   });
   client.on('connect', () => {
-    client.subscribe(sensorTopic ? [statusTopic,sensorTopic] : statusTopic, { qos: 0 }, (error, granted) => {
+    client.subscribe(sensorTopic ? [statusTopic,sensorTopic,hardwareStatusTopic] : [statusTopic,hardwareStatusTopic], { qos: 0 }, (error, granted) => {
       if (!client.connected) return;
       if (error || !granted?.length || granted.some(item=>item.qos!==0)) {
         onConnection('연결됨 · 응답 토픽 구독 실패', false);
@@ -600,6 +646,7 @@ async function openMqtt(address, onConnection, onStatus, options = {}) {
   client.on('message', (topic, payload, packet) => {
     if (topic === statusTopic && !packet.retain) onStatus(payload.toString());
     if (topic === sensorTopic && !packet.retain && payload.length<=4096) options.onPose?.(payload.toString());
+    if (topic === hardwareStatusTopic && !packet.retain && payload.length<=4096) options.onHardwareStatus?.(payload.toString());
   });
   client.on('close', () => onConnection('브로커 연결 종료 · 연결 해제 후 다시 시도', false));
   client.on('error', error => onConnection(`MQTT 연결 오류 · ${error.message}`, false));
@@ -631,7 +678,7 @@ function createSensorUI(onPose,onMode) {
   try{face=createFaceRenderer(el('face-renderer'));}catch(e){el('sensor-status').textContent=e.message;}
   let mode='manual',active=false,started=0,lastQ=[0,0,0,1],reference=[0,0,0,1],display=[0,0,0,1];
   let port,reader,writer,serialTask,demoTimer,timer,timerToken=0,buffer='',overlong=false,invalid=0;
-  let log=[],logSize=0,lastStartSent=0;
+  let log=[],logSize=0,lastStartSent=0,lastUsbPing=0;
   let poseFrame,latestPosition=null;
   const format=v=>(v*180/Math.PI).toFixed(1)+'°';
   function status(text){el('sensor-status').textContent=text;}
@@ -656,7 +703,7 @@ function createSensorUI(onPose,onMode) {
   function setMode(next){mode=next;el('sensor-source').textContent=({manual:'수동 입력',demo:'모의 센서',usb:'USB 센서',mqtt:'EMQX 센서'})[mode];
     for(const b of document.querySelectorAll('[data-input-mode]'))b.setAttribute('aria-pressed',String(b.dataset.inputMode===next));onMode(mode);
   }
-  function begin(next){receiver.reset();displayPose.reset();latestPosition=null;reference=[0,0,0,1];lastQ=[0,0,0,1];invalid=0;log=[];logSize=0;lastStartSent=0;el('sensor-log').disabled=true;el('pose-invalid').textContent='0';started=clock();active=true;setMode(next);el('sensor-stop').disabled=false;el('pose-calibration').textContent='대기';}
+  function begin(next){receiver.reset();displayPose.reset();latestPosition=null;reference=[0,0,0,1];lastQ=[0,0,0,1];invalid=0;log=[];logSize=0;lastStartSent=0;lastUsbPing=0;el('sensor-log').disabled=true;el('pose-invalid').textContent='0';started=clock();active=true;setMode(next);el('sensor-stop').disabled=false;el('pose-calibration').textContent='대기';}
   function command(s){if(!writer)return Promise.resolve();return writer.write(new TextEncoder().encode(s+'\n'));}
   async function closeSerial(){
     const r=reader;reader=undefined;
@@ -762,6 +809,7 @@ function createSensorUI(onPose,onMode) {
     if(!active)return;
     const elapsed=clock()-started;el('sensor-remaining').textContent=Math.max(0,Math.ceil((sessionLimitMs-elapsed)/1000))+'초';
     if(elapsed>=sessionLimitMs){void stop('5분 제한 도달');return;}
+    if(mode==='usb'&&elapsed-lastUsbPing>=800){lastUsbPing=elapsed;void command('PING').catch(()=>{});}
     if(mode==='usb'&&receiver.receivedAt==null){
       if(elapsed>=5000){void stop('5초간 센서 응답 없음 · 보드의 START 대기 프로그램 확인');return;}
       if(elapsed-lastStartSent>=1000){lastStartSent=elapsed;void command('START').catch(()=>{});}
@@ -799,8 +847,10 @@ in vec3 point;
 in vec4 color;
 uniform vec3 projectionEye;
 uniform vec3 sceneProjectionEye;
-uniform vec4 shapeBounds[3];
-uniform vec4 shapeColor[3];
+uniform vec4 shapeBounds[16];
+uniform vec4 shapeColor[16];
+uniform vec2 shapeData[16];
+uniform int shapeCount;
 out vec4 pixel;
 
 vec3 ground(vec3 p, vec3 base) {
@@ -830,12 +880,14 @@ vec3 projectScene(vec3 origin, vec3 direction) {
     nearest = min(100.0, -origin.y / direction.y);
     shade = ground(origin + direction * nearest, vec3(0.29, 0.38, 0.35));
   }
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 16; i++) {
+    if (i >= shapeCount) break;
     vec4 bounds = shapeBounds[i];
     float h = shapeColor[i].a;
-    vec3 local = origin - vec3(bounds.x, 0.0, bounds.y);
+    int kind = int(shapeData[i].y + 0.5);
+    vec3 local = origin - vec3(bounds.x, shapeData[i].x, bounds.y);
     vec2 interval = slab(local, direction, vec3(-bounds.z, 0.0, -bounds.w), vec3(bounds.z, h, bounds.w));
-    if (i == 1) {
+    if (kind == 1) {
       float a = dot(direction.xz, direction.xz);
       float b = dot(local.xz, direction.xz);
       float c = dot(local.xz, local.xz) - bounds.z * bounds.z;
@@ -846,7 +898,7 @@ vec3 projectScene(vec3 origin, vec3 direction) {
         interval.y = min(interval.y, (-b + sqrt(d)) / a);
       } else if (c > 0.0) continue;
     }
-    if (i == 2) {
+    if (kind == 2) {
       float slope = h / (2.0 * bounds.w);
       float offset = local.y - slope * (local.z + bounds.w);
       float rate = direction.y - slope * direction.z;
@@ -859,8 +911,8 @@ vec3 projectScene(vec3 origin, vec3 direction) {
     vec3 hit = local + direction * nearest;
     vec3 normal;
     if (abs(hit.y - h) < 0.001) normal = vec3(0.0, 1.0, 0.0);
-    else if (i == 1) normal = normalize(vec3(hit.x, 0.0, hit.z));
-    else if (i == 2 && abs(hit.y - h * (hit.z + bounds.w) / (2.0 * bounds.w)) < 0.001) {
+    else if (kind == 1) normal = normalize(vec3(hit.x, 0.0, hit.z));
+    else if (kind == 2 && abs(hit.y - h * (hit.z + bounds.w) / (2.0 * bounds.w)) < 0.001) {
       normal = normalize(vec3(0.0, 1.0, -h / (2.0 * bounds.w)));
     } else if (abs(abs(hit.x) - bounds.z) < 0.001) normal = vec3(sign(hit.x), 0.0, 0.0);
     else normal = vec3(0.0, 0.0, sign(hit.z));
@@ -934,18 +986,18 @@ class Mesh {
     this.quad(a, b, f, e, shade(color, 0.49));
   }
 
-  cylinder(center, radius, length, color, sides = 32) {
+  cylinder(center, radius, length, color, sides = 32, baseY = 0) {
     const [x, z] = center;
     for (let i = 0; i < sides; i++) {
       const first = i * 2 * Math.PI / sides;
       const second = (i + 1) * 2 * Math.PI / sides;
-      const a = [x + radius * Math.cos(first), 0, z + radius * Math.sin(first)];
-      const b = [x + radius * Math.cos(second), 0, z + radius * Math.sin(second)];
-      const A = [a[0], length, a[2]];
-      const B = [b[0], length, b[2]];
+      const a = [x + radius * Math.cos(first), baseY, z + radius * Math.sin(first)];
+      const b = [x + radius * Math.cos(second), baseY, z + radius * Math.sin(second)];
+      const A = [a[0], baseY + length, a[2]];
+      const B = [b[0], baseY + length, b[2]];
       const light = 0.72 + 0.16 * Math.cos(first - 0.8);
       this.quad(a, b, B, A, shade(color, light));
-      this.triangle(A, B, [x, length, z], shade(color, 1));
+      this.triangle(A, B, [x, baseY + length, z], shade(color, 1));
     }
   }
 }
@@ -957,12 +1009,13 @@ function drawWorld(avatar, showAvatar) {
     const [x, z] = shape.center;
     const [dx, dz] = shape.half;
     const h = shape.height;
-    if (shape.kind === 0) mesh.box([x, h / 2, z], [dx * 2, h, dz * 2], shape.color);
-    if (shape.kind === 1) mesh.cylinder([x, z], dx, h, shape.color);
+    const baseY = shape.baseY ?? 0;
+    if (shape.kind === 0) mesh.box([x, baseY + h / 2, z], [dx * 2, h, dz * 2], shape.color);
+    if (shape.kind === 1) mesh.cylinder([x, z], dx, h, shape.color, 32, baseY);
     if (shape.kind === 2) {
-      const a = [x - dx, 0, z - dz], b = [x + dx, 0, z - dz];
-      const c = [x + dx, 0, z + dz], d = [x - dx, 0, z + dz];
-      const e = [x + dx, h, z + dz], f = [x - dx, h, z + dz];
+      const a = [x - dx, baseY, z - dz], b = [x + dx, baseY, z - dz];
+      const c = [x + dx, baseY, z + dz], d = [x - dx, baseY, z + dz];
+      const e = [x + dx, baseY + h, z + dz], f = [x - dx, baseY + h, z + dz];
       mesh.quad(a, b, e, f, shade(shape.color, 1));
       mesh.quad(d, c, e, f, shade(shape.color, 0.77));
       mesh.triangle(a, d, f, shade(shape.color, 0.68));
@@ -1075,8 +1128,19 @@ function createRenderer(canvas, surfaces) {
   const matrixLocation = location('viewProjection');
   const projectionEyeLocation = location('projectionEye');
   const sceneProjectionEyeLocation = location('sceneProjectionEye');
-  gl.uniform4fv(location('shapeBounds[0]'), shapes.flatMap(shape => [...shape.center, ...shape.half]));
-  gl.uniform4fv(location('shapeColor[0]'), shapes.flatMap(shape => [...shape.color, shape.height]));
+  function updateSceneUniforms() {
+    gl.uniform1i(location('shapeCount'), shapes.length);
+    const bounds = new Float32Array(64), colors = new Float32Array(64), data = new Float32Array(32);
+    shapes.forEach((shape,i) => {
+      bounds.set([...shape.center, ...shape.half], i*4);
+      colors.set([...shape.color, shape.height], i*4);
+      data.set([shape.baseY ?? 0, shape.kind], i*2);
+    });
+    gl.uniform4fv(location('shapeBounds[0]'), bounds);
+    gl.uniform4fv(location('shapeColor[0]'), colors);
+    gl.uniform2fv(location('shapeData[0]'), data);
+  }
+  updateSceneUniforms();
 
   const positionLocation = gl.getAttribLocation(program, 'position');
   const paintLocation = gl.getAttribLocation(program, 'paint');
@@ -1160,31 +1224,33 @@ function createRenderer(canvas, surfaces) {
     }
     const observer = state.camera === 'eye';
     const eyes = getEyePositions(state.avatar, state.headPosition, state.correction);
-    const worldKey = [state.avatar, state.camera].join();
+    const worldKey = [state.avatar, state.camera, state.scene].join();
     if (lastWorld !== worldKey) {
       upload(buffers.world, drawWorld(state.avatar, !observer));
+      updateSceneUniforms();
       lastWorld = worldKey;
     }
-    if (!lastCoarse) upload(buffers.monitor, drawCave(coarse, false,[0]), gl.STATIC_DRAW);
     if (lastCoarse !== coarse) {
       upload(buffers.coarse, drawCave(coarse, true,[0]));
+      upload(buffers.monitor, drawCave(coarse, true,[0]));
       updateFine(fine);
       lastCoarse = coarse;
     }
     gl.uniform3fv(projectionEyeLocation, eyes.projection);
     gl.uniform3fv(sceneProjectionEyeLocation, eyes.sceneProjection);
-    const { yaw, elevation, zoom } = state.orbit;
-    const direction = cameraDirection(yaw, elevation);
     const angles = state.headAngles;
-    const look = state.look;
-    const gaze = cameraDirection(look.yaw + angles.yaw, clamp(look.elevation + angles.pitch, -1.50, 1.50));
-    const fov = observer ? 2 * Math.atan(Math.tan(1.48 / 2) * look.zoom) : 0.69;
     gl.disable(gl.SCISSOR_TEST);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.SCISSOR_TEST);
     for (const surface of surfaces) {
       const name = surface.dataset.view;
+      const controls = state.viewCameras?.[name] ?? state;
+      const { yaw, elevation, zoom } = controls.orbit;
+      const direction = cameraDirection(yaw, elevation);
+      const look = controls.look;
+      const gaze = cameraDirection(look.yaw + angles.yaw, clamp(look.elevation + angles.pitch, -1.50, 1.50));
+      const fov = observer ? 2 * Math.atan(Math.tan(1.48 / 2) * look.zoom) : 0.69;
       const rect = surface.getBoundingClientRect();
       const sx = Math.round((rect.left - page.left) * pixelRatio);
       const sy = Math.round((page.bottom - rect.bottom) * pixelRatio);
@@ -1230,8 +1296,9 @@ return { panelCorners, createRenderer };
 const appModule = (() => {
 const {
   canStand, clamp, coarseResolution, commandTopic, fineResolution, makeCommand, makeLayout, maxStroke, presets,
-  sampleLayout,
+  sampleLayout, selectScene,
 } = modelModule;
+const { hardwareTopic, hardwareStatusTopic, hardwareStatusSchema, channelForTile, pulseForTarget, makeHardwareCommand } = hardwareModule;
 const { createRenderer } = rendererModule;
 const { openMqtt, readSimulationAck } = mqttModule;
 const { createSensorUI } = sensor_uiModule;
@@ -1252,6 +1319,11 @@ function initialState() {
   return {
     avatar: [...presets.cylinder],
     camera: 'overview',
+    scene: 'original', activeView: 'world',
+    viewCameras: Object.fromEntries(['world','coarse','fine','monitor'].map(name => [name, {
+      orbit: { yaw: 0.62, elevation: 0.54, zoom: 1 },
+      look: { yaw: Math.PI, elevation: 0, zoom: 1 },
+    }])),
     headPosition: [0, 0, 0],
     headAngles: { yaw: 0, pitch: 0, roll: 0 },
     correction: true,
@@ -1300,10 +1372,11 @@ function showCommand(command) {
 function updateTargets() {
   coarse = sampleLayout(coarseLayout, state.avatar);
   fine = sampleLayout(fineLayout, state.avatar);
-  coarse.forEach(({ id, targetMm }, index) => {
+  coarse.forEach((tile, index) => {
+    const { id, targetMm } = tile;
     const value = targetMm.toFixed(1);
-    cells[index].textContent = value;
-    cells[index].title = `${id} · ${value} mm`;
+    cells[index].textContent = `CH${channelForTile(tile)} · ${value}mm · ${pulseForTarget(targetMm)}µs`;
+    cells[index].title = `${id} · ${value} mm → ${pulseForTarget(targetMm)}µs (명령값)`;
     cells[index].style.setProperty('--heat', `${100 * targetMm / maxStroke}%`);
   });
   byId('avatar-pos').textContent = `X ${state.avatar[0].toFixed(2)} · Z ${state.avatar[1].toFixed(2)}`;
@@ -1335,7 +1408,11 @@ function draw(time) {
     const x = Math.sign(directions.reduce((sum, direction) => sum + direction[0], 0));
     const z = Math.sign(directions.reduce((sum, direction) => sum + direction[1], 0));
     const speed = 1.55 * dt / (Math.hypot(x, z) || 1);
-    move(x * speed, z * speed);
+    const controls = state.viewCameras[state.activeView];
+    if (document.pointerLockElement || state.camera === 'eye') {
+      const yaw = state.camera === 'eye' ? controls.look.yaw + state.headAngles.yaw : controls.orbit.yaw + Math.PI;
+      move((x*Math.cos(yaw)-z*Math.sin(yaw))*speed, (-x*Math.sin(yaw)-z*Math.cos(yaw))*speed);
+    } else move(x * speed, z * speed);
   } else {
     lastFrame = 0;
   }
@@ -1356,6 +1433,15 @@ for (const button of presetButtons) {
   requestRender();
   });
 }
+
+for (const button of document.querySelectorAll('[data-scene]')) button.addEventListener('click', () => {
+  state.scene = button.dataset.scene; selectScene(state.scene);
+  state.avatar = state.scene === 'cubes' ? [0,0] : [...presets.cylinder];
+  for(const preset of presetButtons)preset.disabled=state.scene!=='original';
+  updateButtons([...document.querySelectorAll('[data-scene]')], 'scene', state.scene);
+  updateButtons(presetButtons, 'preset', state.scene === 'cubes' ? '' : 'cylinder');
+  updateTargets(); requestRender();
+});
 
 for (const button of cameraButtons) {
   button.addEventListener('click', () => {
@@ -1404,6 +1490,10 @@ for (const slider of poseInputs) {
 byId('reset').addEventListener('click', () => {
   byId('sensor-manual').click();
   state = initialState();
+  selectScene('original');
+  for(const preset of presetButtons)preset.disabled=false;
+  document.exitPointerLock?.();
+  updateButtons([...document.querySelectorAll('[data-scene]')], 'scene', 'original');
   for (const slider of poseInputs) {
     slider.value = 0;
     updatePoseInput(slider);
@@ -1416,6 +1506,7 @@ byId('reset').addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', event => {
+  if(event.code==='Escape'&&document.pointerLockElement){document.exitPointerLock();keys.clear();lastFrame=0;return;}
   if (!Object.hasOwn(keyDirections, event.code) || event.altKey || event.ctrlKey || event.metaKey
       || dialog.open || event.target.closest?.('input, textarea, select, [contenteditable]')) return;
   event.preventDefault();
@@ -1438,19 +1529,36 @@ for (const button of document.querySelectorAll('[data-move]')) {
   });
 }
 
-const activeCamera = () => state.camera === 'overview' ? state.orbit : state.look;
+const activeCamera = (name=state.activeView) => state.camera === 'overview' ? state.viewCameras[name].orbit : state.viewCameras[name].look;
+function turnView(name,dx,dy) {
+  const camera=activeCamera(name), third=state.camera==='overview';
+  camera.yaw -= dx*0.0025;
+  camera.elevation=clamp(camera.elevation+dy*(third?0.0025:-0.0025),third?0.03:-1.48,1.48);
+  requestRender();
+}
+document.addEventListener('mousemove',event => {
+  const surface=document.pointerLockElement;
+  if(surface?.dataset.view)turnView(surface.dataset.view,event.movementX,event.movementY);
+});
+document.addEventListener('pointerlockchange',() => {
+  keys.clear();lastFrame=0;
+  for(const surface of surfaces)surface.classList.toggle('pointer-locked',surface===document.pointerLockElement);
+  byId('mouse-hint').textContent=document.pointerLockElement?'마우스로 시점 회전 · WASD 이동 · Esc로 마우스 해제':'화면 클릭: 시점 조작 · Esc: 마우스 해제 · WASD: 이동';
+});
+document.addEventListener('pointerlockerror',()=>{byId('mouse-hint').textContent='마우스 잠금이 허용되지 않았습니다. 화면을 다시 클릭하거나 터치로 드래그하세요.';});
 for (const surface of surfaces) {
   surface.addEventListener('pointerdown', event => {
     if (drag || event.button !== 0 || event.target.closest('button')) return;
+    state.activeView=surface.dataset.view;
+    if(event.pointerType==='mouse'&&surface.requestPointerLock){
+      Promise.resolve(surface.requestPointerLock()).catch(()=>{byId('mouse-hint').textContent='화면을 다시 클릭하여 마우스를 잠가 주세요.';});return;
+    }
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
     surface.setPointerCapture(event.pointerId);
   });
   surface.addEventListener('pointermove', event => {
     if (drag?.id !== event.pointerId) return;
-    const camera = activeCamera();
-    const minimum = state.camera === 'overview' ? 0.07 : -1.23;
-    camera.yaw -= (event.clientX - drag.x) * 0.008;
-    camera.elevation = clamp(camera.elevation + (event.clientY - drag.y) * 0.007, minimum, 1.32);
+    turnView(surface.dataset.view,event.clientX-drag.x,event.clientY-drag.y);
     drag.x = event.clientX;
     drag.y = event.clientY;
     requestRender();
@@ -1461,7 +1569,7 @@ for (const surface of surfaces) {
   surface.addEventListener('wheel', event => {
     if (event.ctrlKey) return;
     event.preventDefault();
-    const camera = activeCamera();
+    const camera = activeCamera(surface.dataset.view);
     const delta = event.deltaY * ([1, 16, 200][event.deltaMode] ?? 1);
     const maximum = state.camera === 'overview' ? 2.6 : 1.4;
     camera.zoom = clamp(camera.zoom * Math.exp(delta * 0.001), 0.55, maximum);
@@ -1472,6 +1580,63 @@ for (const surface of surfaces) {
 let connection;
 let pending;
 let ackTimer;
+let hardwareState,hardwareReceivedAt=0,hardwareRequested=false,hardwareArmId='',hardwareSequence=0,hardwareLastSequence=-1;
+
+function publishHardware(action) {
+  if(!connection?.connected||!hardwareState?.deviceSession)return false;
+  const command=makeHardwareCommand(coarse,hardwareState.deviceSession,session,++hardwareSequence,action,hardwareArmId);
+  connection.publish(hardwareTopic,JSON.stringify(command),{qos:0,retain:false},error=>{
+    if(error){hardwareRequested=false;byId('hardware-status').textContent='명령 전송 실패 · 실물 출력 중단';}
+  });
+  return true;
+}
+function stopHardware(reason='실물 출력 정지') {
+  const wasRequested=hardwareRequested;hardwareRequested=false;
+  if(wasRequested)publishHardware('DISARM');
+  hardwareArmId='';
+  byId('hardware-arm').textContent='실물 출력 켜기';
+  byId('hardware-status').textContent=reason;
+}
+function receiveHardware(payload) {
+  let p;try{p=JSON.parse(payload);}catch{return;}
+  if(p?.schema!==hardwareStatusSchema||typeof p.deviceSession!=='string'||!p.deviceSession||p.deviceSession.length>96
+    ||!Number.isInteger(p.sequence)||p.sequence<0||!Array.isArray(p.channelsUs)||p.channelsUs.length!==4
+    ||p.channelsUs.some(v=>v!==null&&(!Number.isInteger(v)||v<600||v>2150)))return;
+  if(hardwareState?.deviceSession!==p.deviceSession){
+    if(hardwareRequested)stopHardware('보드 세션 변경 · 출력을 다시 켜 주세요');
+    hardwareLastSequence=-1;
+  }
+  if(p.sequence<=hardwareLastSequence)return;
+  hardwareLastSequence=p.sequence;hardwareState=p;hardwareReceivedAt=performance.now();
+  if(hardwareRequested&&p.armed===false&&p.armId===hardwareArmId)stopHardware('보드가 실물 출력을 중단했습니다 · '+(p.reason??''));
+  const ready=p.state==='tracking'&&p.pcaOk===true;
+  byId('hardware-arm').disabled=!ready||!connection?.connected;
+  byId('hardware-arm').textContent=hardwareRequested?'실물 출력 중':'실물 출력 켜기';
+  byId('hardware-status').textContent=`${p.armed?'출력 중':'출력 OFF'} · ${p.state} · 남은 ${Math.max(0,Math.ceil((300000-p.elapsedMs)/1000))}초`;
+  byId('hardware-actual').textContent=p.channelsUs.map((us,ch)=>`CH${ch}: ${us==null?'OFF':us+'µs'}`).join(' / ');
+  byId('live-badge').textContent=p.armed?'PCA 명령 적용':'PCA 연결 · OFF';
+  if(p.state==='stopped'||p.state==='error'){
+    stopHardware('보드 세션 종료 · 실행기를 다시 시작해 주세요');byId('hardware-arm').disabled=true;
+  }
+}
+byId('hardware-arm').addEventListener('click',()=>{
+  if(hardwareRequested){stopHardware();return;}
+  if(!hardwareState||hardwareState.state!=='tracking'||performance.now()-hardwareReceivedAt>2000||!connection?.connected)return;
+  hardwareArmId=crypto.randomUUID?.()??String(Date.now());hardwareRequested=true;
+  if(!publishHardware('ARM'))stopHardware('연결을 확인해 주세요');
+  else{byId('hardware-arm').textContent='실물 출력 중';byId('hardware-status').textContent='보드의 출력 승인 대기';}
+});
+byId('hardware-stop').addEventListener('click',()=>stopHardware());
+const hardwareTimer=setInterval(()=>{
+  const stale=performance.now()-hardwareReceivedAt>2000;
+  if(stale){byId('hardware-arm').disabled=true;if(hardwareRequested)stopHardware('보드 응답 끊김 · 출력 중단');}
+  if(hardwareRequested){
+    if(document.hidden||!connection?.connected||stale)stopHardware('페이지·연결 상태 변경 · 출력 중단');
+    else publishHardware('TARGET');
+  }
+},250);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopHardware('페이지 숨김 · 출력 중단');});
+window.addEventListener('pagehide',()=>{stopHardware('페이지 종료');clearInterval(hardwareTimer);});
 
 function finishAck(message) {
   clearTimeout(ackTimer);
@@ -1521,7 +1686,8 @@ byId('download').addEventListener('click', () => {
 
 function showConnection(message, ready = false) {
   byId('mqtt-status').textContent = message;
-  byId('live-badge').textContent = ready ? 'MQTT · 모의 모드' : '장치 미연결';
+  byId('live-badge').textContent = ready ? 'MQTT 연결' : '장치 미연결';
+  if(!ready){stopHardware('MQTT 연결 종료 · 출력 중단');byId('hardware-arm').disabled=true;}
   byId('send').disabled = !ready;
   byId('sensor-broker-status').textContent = message;
 }
@@ -1549,6 +1715,7 @@ byId('connection').addEventListener('submit', async event => {
     }, payload => {
       if (client === connection) receiveAck(payload, 'MQTT 모의 장치');
     }, { username: byId('mqtt-user').value, password: byId('mqtt-password').value,
+      onHardwareStatus: payload => {if(client===connection)receiveHardware(payload);},
       poseTopic: byId('sensor-topic').value.trim(), onPose: payload => { if(client===connection)sensorUI?.receiveMqtt(payload); } });
     connection = client;
     button.textContent = '연결 해제';
@@ -1642,6 +1809,7 @@ return {  };
     <section class="toolbar" aria-label="시연 제어">
       <div class="control">
         <span class="control-label">장면</span>
+        <div class="buttons" aria-label="공간 선택"><button type="button" data-scene="original" aria-pressed="true">기존 맵</button><button type="button" data-scene="cubes" aria-pressed="false">패널 큐브</button></div>
         <div class="buttons" aria-label="아바타 시작 위치">
           <button type="button" data-preset="box" aria-pressed="false">블록</button>
           <button type="button" data-preset="cylinder" aria-pressed="true">원기둥</button>
@@ -1650,7 +1818,7 @@ return {  };
       </div>
       <div class="control">
         <div class="buttons" aria-label="카메라 시점">
-          <button type="button" data-camera="overview" aria-pressed="true">전체 보기</button>
+          <button type="button" data-camera="overview" aria-pressed="true">3인칭</button>
           <button type="button" data-camera="eye" aria-pressed="false">눈 시점</button>
         </div>
         <button id="reset" class="icon-button" type="button" aria-label="시연 초기화" title="시연 초기화">↺</button>
@@ -1714,14 +1882,17 @@ return {  };
         <header><h2>하드웨어 모니터</h2><span id="live-badge" class="tag">장치 미연결</span></header>
         <div class="monitor-body">
           <div class="surface" data-view="monitor" aria-label="미연결 상태의 미니어처 모형">
-            <span class="view-label">정지 모형 · 실측값 없음</span>
+            <span class="view-label">패널 목표 표시 · 위치 실측 아님</span>
           </div>
           <div class="channels">
-            <div class="channels-head"><strong>목표 변위</strong><span>mm</span></div>
+            <div class="channels-head"><strong>목표 변위 → PWM</strong><span>0–30mm</span></div>
             <div id="channel-grid" aria-label="A면의 4채널 목표 변위"></div>
-            <p class="axis-label">A: Z− · R1은 맨 아래 · PWM 0~3</p>
+            <p class="axis-label">위 CH0·1 / 아래 CH2·3 · 0→600µs / 30→2150µs</p>
+            <div class="buttons"><button id="hardware-arm" type="button" disabled>실물 출력 켜기</button><button id="hardware-stop" type="button">출력 정지</button></div>
+            <p id="hardware-status" role="status">노트북 중계기와 MQTT 연결 대기 · 기본 OFF</p>
+            <p id="hardware-actual" class="axis-label">PCA 명령 확인 대기 · 모터 위치 피드백 없음</p>
             <div class="channel-foot">
-              <button id="inspect" type="button" aria-haspopup="dialog">명령 · MQTT</button>
+              <button id="inspect" type="button" aria-haspopup="dialog">연결 · 데이터</button>
               <span id="peak"></span>
             </div>
           </div>
@@ -1752,14 +1923,14 @@ return {  };
       </div>
     </aside>
     </div>
-    <footer><span><b>드래그</b> 네 화면 회전 <span class="divider">/</span> <b>휠</b> 확대·축소</span><span>가로 55 mm · 세로 70 mm 피치 <span class="divider">/</span> 목표 전진 0–30 mm</span></footer>
+    <footer><span id="mouse-hint">화면 클릭: 시점 조작 · Esc: 마우스 해제 · WASD: 이동</span><span>휠 확대·축소 · 터치 드래그 지원 / 가상 변위 0–30mm → 600–2150µs · SPZ 공간은 후속 연동</span></footer>
   </main>
 
   <dialog id="transport" aria-labelledby="transport-title">
     <div class="dialog-head"><h2 id="transport-title">4채널 명령 · MQTT</h2><button type="button" id="close" aria-label="닫기">✕</button></div>
     <dl class="topics"><dt>명령</dt><dd><code>ipc/cave/v1/command</code></dd><dt>응답</dt><dd><code>ipc/cave/v1/status</code></dd></dl>
     <label for="broker">브로커 WebSocket 주소</label>
-    <form class="connection" id="connection"><input id="broker" type="text" inputmode="url" placeholder="wss://브로커주소:8084/mqtt" spellcheck="false"><button id="connect" type="submit">연결</button><button id="send" type="button" disabled>MQTT 전송</button></form>
+    <form class="connection" id="connection"><input id="broker" type="text" inputmode="url" value="wss://gf9ca91f.ala.asia-southeast1.emqxsl.com:8084/mqtt" spellcheck="false"><button id="connect" type="submit">연결</button><button id="send" type="button" disabled>모의 JSON 전송</button></form>
     <p id="mqtt-status" role="status">브로커 미연결</p>
     <p id="ack-status" role="status">응답 대기</p>
     <label for="payload">명령 미리보기</label>

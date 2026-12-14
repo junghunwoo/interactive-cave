@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Interactive CAVE · 실물 시연 영상</title>
+  <meta name="description" content="MPU6050와 ESP32, PCA9685, SG90 네 개를 연결한 2×2 움직이는 벽면의 실제 시연 영상.">
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,'Malgun Gothic',sans-serif;background:#101615;color:#edf2ed}
+    *{box-sizing:border-box}body{margin:0}main{max-width:1100px;margin:0 auto;padding:40px 24px 60px}
+    a{color:#c4ef8b}h1{font-size:clamp(26px,5vw,44px);margin:0 0 12px}p{line-height:1.8;color:#c6d0ca}
+    nav{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0}nav a{padding:10px 16px;border:1px solid #47534b;border-radius:8px;text-decoration:none}
+    video{display:block;width:100%;max-height:75vh;background:#080c0b;border:1px solid #3d4942;border-radius:12px}
+    .details{font-size:14px}.caption{margin-top:10px}figure{margin:30px 0 0}img{display:block;width:100%;border-radius:12px}
+    footer{margin-top:32px;border-top:1px solid #3d4942;padding-top:18px}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Interactive CAVE · 실물 시연</h1>
+  <p>센서의 상대 회전을 웹의 머리 자세에 반영하고, 가상 물체에 대응하는 2×2 패널 목표를 실제 벽면으로 출력하는 프로토타입입니다.</p>
+  <nav aria-label="프로젝트 링크">
+    <a href="./index.html">디지털 트윈 체험</a>
+    <a href="https://github.com/junghunwoo/interactive-cave#readme">프로젝트 소개·사용법</a>
+    <a href="./assets/media/interactive-cave-demo.mp4" download>MP4 다운로드</a>
+  </nav>
+  <video controls playsinline preload="metadata" poster="./assets/hardware-attached.jpg" aria-label="Interactive CAVE 실제 하드웨어 시연 영상">
+    <source src="./assets/media/interactive-cave-demo.mp4" type="video/mp4">
+    이 브라우저에서는 영상을 재생할 수 없습니다. <a href="./assets/media/interactive-cave-demo.mp4">MP4 파일 열기</a>를 이용해 주세요.
+  </video>
+  <p class="details caption">제작자 제공 원본 영상 · 1분 25.6초 · 1920×1080 · 30fps · 약34.4MB. 보드·브로커·로그인 없이 재생할 수 있습니다.</p>
+  <p class="details">영상에서는 연결·교정, MPU6050 조작과 머리 자세 표시, 가상 장면 전환과 실물 패널 동작을 보여줍니다. IMU는 상대 회전만 추정하며 눈 XYZ 위치는 측정하지 않습니다.</p>
+  <figure>
+    <img src="./assets/hardware-attached.jpg" alt="제작자가 촬영한 2×2 실물 벽면, 서보 구동 기구, MPU6050 및 디지털 트윈 화면" loading="lazy">
+    <figcaption><p class="details">실제 조립·연결 사진. 영상과 사진은 제작자가 제공했으며 시뮬레이션이나 AI 생성 실물 이미지가 아닙니다.</p></figcaption>
+  </figure>
+  <footer><a href="./index.html">보드 없이 시뮬레이션 체험하기 →</a></footer>
+</main>
+</body>
+</html>

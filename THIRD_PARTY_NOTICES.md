@@ -5,6 +5,7 @@
 | Lee Perry-Smith / Infinite-Realities 머리 스캔 | three.js r180의 LeePerrySmith.glb | CC BY3.0. 원본GLB·라이선스 보존, 하단 절단·마감·좌표/크기 변환 후 내장 |
 | MQTT.js | npm mqtt5.16.0 | MIT. 고정 미니파이 배포 파일·원본 라이선스·출처/해시를 assets/vendor에 보관 |
 | Playwright | 1.57.0 | Apache-2.0. 선택적 개발 검사 도구이며 페이지 런타임에 포함하지 않음 |
+| 사색의 광장 SPZ | 준형 학생 제작, 교내 사색의 광장 Gaussian Splatting 스캔 | 이상적 환경의 참고 실험 자료.196MB 원본은 저장소에 재배포하지 않으며 별도 공개 라이선스를 임의로 부여하지 않음 |
 
 머리 스캔 출처: https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf/LeePerrySmith
 
@@ -13,6 +14,6 @@
 - [MQTT.js 라이선스](assets/vendor/MQTT-LICENSE.md)
 - [MQTT.js 고정 배포 출처·해시](assets/vendor/MQTT-SOURCE.json)
 
-SPZ/실제 공간 Gaussian Splatting 스캔은 현재 사용하지 않습니다. 테스트 맵과 큐브는 절차적 도형입니다.
+SPZ 출처와 사용 범위는 [사색의 광장 스캔 출처](docs/spz-source.md)에 기록했습니다. 최종 웹 트윈에서 실행하는 맵과 큐브는 절차적 도형이며 SPZ 직접 로더는 후속 구현 범위입니다.
 대표 화면은 자체 시뮬레이션 캡처이고 실물 사진으로 표시하지 않습니다.
-ChatGPT/Codex의 코드·문서 작성 보조 내역은 루트 README 6번에 명시했습니다. 사진·영상은 제작자가 제공하기 전까지 대기 상태입니다.
+ChatGPT/Codex의 코드·문서 작성 보조 내역은 루트 README 6번에 명시했습니다. 실제 사진·시연 영상은 제작자가 촬영해 제공한 원본입니다.

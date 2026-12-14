@@ -14,18 +14,23 @@ from cave_final_protocol import MotorLease,STATUS_SCHEMA
 class Commands:
     def __init__(self):
         self.poll=select.poll();self.poll.register(sys.stdin,select.POLLIN)
-        self.buffer='';self.discard=False
+        self.buffer=bytearray(2048);self.length=0;self.discard=False
+        self.input=getattr(sys.stdin,'buffer',sys.stdin)
     def read(self):
-        for _ in range(512):
+        started=time.ticks_us()
+        for _ in range(128):
+            if time.ticks_diff(time.ticks_us(),started)>=8000:return None
             if not self.poll.poll(0):return None
-            ch=sys.stdin.read(1)
+            ch=self.input.read(1)
             if not ch:return None
-            if ch in '\r\n':
-                line=None if self.discard else self.buffer.strip();self.buffer='';self.discard=False
+            code=ch[0] if isinstance(ch,bytes) else ord(ch)
+            if code in (10,13):
+                line=None if self.discard else bytes(memoryview(self.buffer)[:self.length]).decode().strip()
+                self.length=0;self.discard=False
                 if line:return line
             elif not self.discard:
-                if len(self.buffer)>=2048:self.buffer='';self.discard=True
-                else:self.buffer+=ch
+                if self.length>=len(self.buffer):self.length=0;self.discard=True
+                else:self.buffer[self.length]=code;self.length+=1
         return None
 
 def write(p):sys.stdout.write(json.dumps(p)+'\n')
@@ -34,7 +39,7 @@ def run_session(bus,pca,commands):
     start=time.ticks_ms();session=''.join('%02x'%b for b in unique_id())+'-'+''.join('%02x'%b for b in os.urandom(8))
     motors=MotorLease(pca,session);sensor=None;pose_sequence=0;status_sequence=0
     state='calibrating';reason='duration_limit';last_send=-1000;last_status=-1000;last_ping=0
-    summary=None;fused=None;previous=None
+    summary=None;fused=None;previous=None;status_pending=True;last_health=-1000;max_sample_gap=0
     def pose(elapsed,**extra):
         nonlocal pose_sequence
         p={'schema':'ipc.cave.pose.v1','deviceId':cfg.DEVICE_ID,'session':session,'sequence':pose_sequence,
@@ -45,7 +50,8 @@ def run_session(bus,pca,commands):
         write({'schema':STATUS_SCHEMA,'deviceSession':session,'sequence':status_sequence,'elapsedMs':elapsed,
                'state':state,'pcaOk':True,'armed':motors.armed,'armId':motors.arm_id,'owner':motors.owner,
                'lastCommandSequence':motors.sequence,'reason':motors.reason,'channelsUs':pca.pulses,
-               'allOffVerified':not motors.armed and pca.pulses==[None]*4})
+               'allOffVerified':not motors.armed and pca.pulses==[None]*4,
+               'sampleTiming':{'maxGapMs':max_sample_gap,'publishMs':cfg.PUBLISH_MS}})
         status_sequence+=1
     try:
         validate_mapping(cfg.AXIS_MAP)
@@ -55,7 +61,8 @@ def run_session(bus,pca,commands):
         cal=Calibration(cfg.GRAVITY,cfg.CALIBRATION_GYRO_STD_MAX)
         while time.ticks_diff(time.ticks_ms(),start)<cfg.MAX_SESSION_MS:
             now=time.ticks_ms();elapsed=time.ticks_diff(now,start)
-            for _ in range(4):
+            # One bounded input pass per sample; a burst must not monopolize fusion.
+            for _ in range(1):
                 command=commands.read()
                 if not command:break
                 if command=='STOP':reason='host_stop';break
@@ -66,12 +73,14 @@ def run_session(bus,pca,commands):
                     except ValueError:continue
                     before=(motors.armed,motors.arm_id)
                     motors.handle(p,elapsed,state=='tracking')
-                    if before!=(motors.armed,motors.arm_id):status(elapsed)
+                    if before!=(motors.armed,motors.arm_id):status_pending=True
             if reason=='host_stop':break
             if elapsed-last_ping>=5000:reason='host_link_timeout';break
             armed_before=motors.armed;motors.tick(elapsed)
-            if armed_before and not motors.armed:status(elapsed)
-            accel,gyro,temperature=sensor.read();cal_elapsed=time.ticks_diff(now,cal_start)-cfg.PREPARE_MS
+            if armed_before and not motors.armed:status_pending=True
+            accel,gyro,temperature=sensor.read()
+            sample_now=time.ticks_ms();elapsed=time.ticks_diff(sample_now,start)
+            cal_elapsed=time.ticks_diff(sample_now,cal_start)-cfg.PREPARE_MS
             q=None;force=False
             if fused is None and cal_elapsed<0:
                 calibration={'phase':'preparing','progress':0,'remainingMs':-cal_elapsed,'stationary':False}
@@ -82,17 +91,22 @@ def run_session(bus,pca,commands):
             elif fused is None:
                 summary=cal.summary()
                 if summary['failedChecks']:raise ValueError('calibration moved: '+','.join(summary['failedChecks']))
-                fused=Fusion(cal.accel,cal.gyro,cfg.GRAVITY,cfg.TILT_GAIN);previous=now;state='tracking';q=[0,0,0,1]
-                calibration=summary;force=True;status(elapsed)
+                fused=Fusion(cal.accel,cal.gyro,cfg.GRAVITY,cfg.TILT_GAIN);previous=sample_now;state='tracking';q=[0,0,0,1]
+                calibration={'phase':'complete','progress':1,'stationary':True};force=True;status_pending=True
             else:
-                dt=time.ticks_diff(now,previous)/1000;previous=now;q=fused.update(accel,gyro,dt)
+                gap=time.ticks_diff(sample_now,previous);max_sample_gap=max(max_sample_gap,gap)
+                previous=sample_now;q=fused.update(accel,gyro,gap/1000)
                 calibration={'phase':'complete','progress':1,'stationary':True}
-            if force or elapsed-last_send>=cfg.PUBLISH_MS:
+            if elapsed-last_health>=1000:pca.health();last_health=elapsed
+            # stdout can block on USB. Never emit status plus pose in one sample,
+            # including the calibration->tracking transition and ARM acknowledgments.
+            if status_pending or elapsed-last_status>=1000:
+                status(elapsed);last_status=elapsed;status_pending=False
+            elif force or elapsed-last_send>=cfg.PUBLISH_MS:
                 pose(elapsed,orientation={'quaternion':q} if q else None,accelMps2=accel,gyroRadS=gyro,
                      temperatureC=temperature,calibration=calibration,
                      quality={'gravityCorrection':bool(fused and .9<norm(accel)/cfg.GRAVITY<1.1),'yawAbsolute':False})
                 last_send=elapsed
-            if elapsed-last_status>=1000:pca.health();status(elapsed);last_status=elapsed
             remaining=cfg.SAMPLE_MS-time.ticks_diff(time.ticks_ms(),now)
             if remaining>0:time.sleep_ms(remaining)
     except KeyboardInterrupt:reason='keyboard_interrupt'

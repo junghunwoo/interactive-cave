@@ -4,158 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101416">
-  <meta name="cave-build" content="20261214-submission-v3">
+  <meta name="cave-build" content="20261215-workspace-v4">
   <title>Interactive CAVE</title>
   <link rel="icon" href="data:,">
   <style>
-:root {
-  color-scheme: dark;
-  font-family: "Segoe UI", "Malgun Gothic", sans-serif;
-  background: #101416;
-  color: #edf1ec;
-  --muted: #a7b4ad;
-  --line: #303b38;
-  --mint: #baf08a;
-  --panel: #181e20;
-}
-* { box-sizing: border-box; }
-body { margin: 0; }
-main { max-width: 1540px; margin: auto; padding: 22px clamp(14px, 3.3vw, 51px) 16px; }
-.masthead, .toolbar, .view header, footer, .session { display: flex; align-items: center; justify-content: space-between; }
-.masthead { margin-bottom: 19px; gap: 16px; }
-h1, h2, p { margin: 0; }
-h1 { font-size: clamp(2rem, 4vw, 3.55rem); line-height: 1.06; font-weight: 660; letter-spacing: -.07em; }
-h1 span { color: var(--mint); }
-.masthead p { margin-top: 6px; color: var(--muted); font-size: .93rem; }
-.session { gap: 8px; font-size: .78rem; white-space: nowrap; }
-.muted, .divider { color: #82928a; }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); }
-.toolbar { flex-wrap: wrap; gap: 11px 19px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); margin-bottom: 12px; }
-.control, .buttons { display: flex; align-items: center; gap: 7px; }
-.control-label, dialog label { color: var(--muted); font-size: .79rem; white-space: nowrap; }
-.pose-panel { padding: 8px 12px 9px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-.pose-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.pose-head small { color: var(--muted); font: inherit; font-size: .72rem; font-weight: 400; white-space: nowrap; }
-.pose-controls { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 7px 0; }
-.pose-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1 1 270px; gap: 8px; }
-.pose-group label { display: grid; gap: 2px; min-width: 0; color: var(--muted); font-size: .72rem; }
-.pose-group label > span { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1px 4px; }
-.pose-group input { width: 100%; min-width: 0; margin: 0; accent-color: var(--mint); }
-.pose-group output { color: #d8e3d8; font-variant-numeric: tabular-nums; }
-#pose-hint { color: var(--muted); font-size: .73rem; line-height: 1.45; }
-button, input { font: inherit; }
-button {
-  background: #252e2f; border: 1px solid #3b4744; color: inherit; border-radius: 5px;
-  font-size: .79rem; min-height: 32px; padding: 5px 10px; white-space: nowrap; cursor: pointer;
-}
-button:hover { background: #35453d; }
-button[aria-pressed="true"] { color: #172116; border-color: var(--mint); background: var(--mint); font-weight: 650; }
-button:disabled { color: #87918b; cursor: default; opacity: .7; }
-button:focus-visible, input:focus-visible, pre:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
-.icon-button { font-size: 1.15rem; line-height: 1; }
-.views { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
-#renderer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
-.view { min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
-.view header { position: relative; z-index: 2; min-height: 42px; padding: 7px 12px; }
-h2 { font-size: .97rem; font-weight: 650; }
-h2 small { margin-left: 4px; font: 600 .85rem ui-monospace, Consolas, monospace; color: var(--mint); }
-.tag { font-size: .72rem; color: var(--muted); white-space: nowrap; }
-.tag.accent { color: var(--mint); }
-.surface { position: relative; min-height: 0; height: clamp(235px, 31vh, 385px); cursor: grab; touch-action: none; }
-.surface:active { cursor: grabbing; }
-.view-label, .position, .move { position: absolute; z-index: 2; }
-.view-label, .position { left: 10px; bottom: 9px; color: #d5ded6; background: #111917df; border: 1px solid #526256; padding: 4px 7px; border-radius: 4px; font-size: .68rem; pointer-events: none; }
-.position { top: 9px; bottom: auto; font-family: ui-monospace, Consolas, monospace; }
-.move { display: grid; grid-template-columns: repeat(3, 28px); gap: 3px; right: 8px; bottom: 8px; }
-.move button { padding: 0; min-height: 26px; background: #192523e8; }
-.move button:first-child { grid-column: 2; }
-.move button:nth-child(2) { grid-column: 1; }
-.monitor-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(156px, 38%); }
-.channels { position: relative; z-index: 2; border-left: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; padding: 8px; gap: 9px; }
-.channels-head, .channel-foot { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
-.channels-head { color: var(--muted); font-size: .74rem; }
-.channels-head strong { color: #ebf2e9; }
-.axis-label { font-size: .66rem; color: var(--muted); }
-.channel-foot { flex-wrap: wrap; font-size: .68rem; color: var(--muted); }
-.channel-foot button { min-height: 27px; padding-inline: 7px; font-size: .7rem; }
-.wall-grid { display: grid; gap: 3px; grid-template-columns: 19px repeat(3, minmax(0, 1fr)); margin-bottom: 5px; }
-.wall-grid:last-child { margin-bottom: 0; }
-.wall-grid b { grid-row: span 3; align-self: center; color: var(--mint); font-size: .73rem; }
-.channel { display: grid; place-items: center; min-height: 19px; border-radius: 3px; color: #e3eae4; background: color-mix(in srgb, #54673c var(--heat, 0%), #252f2c); font: 600 .67rem ui-monospace, Consolas, monospace; }
-footer { margin-top: 10px; gap: 7px 20px; flex-wrap: wrap; font-size: .73rem; color: var(--muted); }
-footer b { color: #d8e3d8; }
-.divider { padding-inline: 5px; }
-.error { border: 1px solid #bc816e; color: #ffc7b8; border-radius: 5px; padding: 12px; margin: 0 0 11px; }
-dialog { max-width: min(590px, calc(100vw - 24px)); width: 100%; background: var(--panel); border: 1px solid #526256; border-radius: 8px; padding: 17px; color: inherit; }
-dialog::backdrop { background: #050909b8; }
-.dialog-head, .connection { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.topics { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: .79rem; }
-.topics dd { margin: 0; overflow-wrap: anywhere; }
-.connection { margin: 5px 0 7px; flex-wrap: wrap; justify-content: start; }
-.connection input { flex: 1 1 170px; min-width: 0; border-radius: 5px; padding: 6px 7px; color: inherit; background: #101416; border: 1px solid #526256; }
-dialog p { font-size: .77rem; color: var(--muted); margin-bottom: 7px; }
-pre { overflow: auto; max-height: 40vh; background: #101416; padding: 8px; border-radius: 5px; font-size: .73rem; }
-@media (max-width: 770px) {
-  main { padding-top: 16px; }
-  .view header { padding-inline: 8px; }
-  .surface { height: 235px; }
-}
-@media (max-width: 610px) {
-  .views { grid-template-columns: minmax(0, 1fr); }
-  .surface { height: 255px; }
-  .session { font-size: .68rem; }
-}
-@media (max-width: 400px) {
-  .masthead { align-items: flex-start; flex-direction: column; gap: 8px; }
-  .monitor-body { grid-template-columns: minmax(0, 1fr); }
-  .monitor-body .surface { height: 210px; }
-  .channels { border-left: 0; border-top: 1px solid var(--line); }
-}
-
-/* Keep the original 2x2 views on the left; a larger single pose view sits on the right. */
-main {max-width:2080px;padding:18px 22px 12px;}
-.workspace{--workspace-height:max(650px,calc(100dvh - 278px));display:grid;grid-template-columns:minmax(0,1.6fr) minmax(385px,1fr);gap:14px;align-items:start;}
-.views{height:var(--workspace-height);grid-template-rows:repeat(2,minmax(0,1fr));}
-.views .view{display:flex;flex-direction:column;}
-.views .surface{flex:1;height:auto;min-height:0;}
-.views .monitor-body{flex:1;min-height:0;}
-.views .monitor-body>.surface{height:100%;}
-.wall-grid{grid-template-columns:19px repeat(2,minmax(0,1fr));}.wall-grid b{grid-row:span 2;}
-.face-card{height:var(--workspace-height);display:flex;flex-direction:column;}
-.face-stage{position:relative;min-height:220px;flex:1;background:#10191b;}
-#face-renderer{display:block;width:100%;height:100%;position:absolute;inset:0;}
-.face-content{position:relative;z-index:2;padding:10px 13px;border-top:1px solid var(--line);max-height:55%;overflow:auto;flex-shrink:0;}
-.face-content .buttons{flex-wrap:wrap;gap:5px;}
-.face-content button{font-size:.72rem;min-height:28px;padding:4px 8px;}
-.pose-readings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:11px 0 7px;}
-.pose-readings span{font-size:.7rem;color:var(--muted);}.pose-readings b{display:block;font:500 1.25rem ui-monospace,Consolas,monospace;color:var(--mint);margin-top:3px;}
-.sensor-note{font-size:.71rem;line-height:1.5;color:var(--muted);margin:7px 0;}.sensor-note strong{font-weight:400;color:#d4dfd8;}
-.pose-response{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:.71rem;color:#d4dfd8;margin:8px 0;}.pose-response input{accent-color:var(--mint);}.pose-response span{color:var(--muted);margin-left:auto;}
-#sensor-status{font-size:.76rem;line-height:1.5;margin:8px 0;color:#d4e5cb;min-height:2.2em;}
-.sensor-details{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;font-size:.68rem;margin:8px 0;color:var(--muted);}
-.sensor-details dd{margin:0;color:#d4dfd8;overflow-wrap:anywhere;min-width:0;}
-.emqx-settings{font-size:.72rem;border-top:1px solid var(--line);padding-top:6px;max-height:230px;overflow:auto;}
-.emqx-settings summary{cursor:pointer;color:var(--mint);padding:3px 0;}.emqx-settings p{color:var(--muted);line-height:1.5;margin:6px 0;}
-.emqx-settings input{width:100%;min-width:0;color:inherit;background:#101416;border:1px solid #526256;border-radius:4px;padding:5px;margin:3px 0 6px;font-size:.72rem;}
-.auth-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;}.auth-fields label{min-width:0;}
-@media(min-width:1280px) and (max-height:850px){.masthead{margin-bottom:10px;}h1{font-size:2.4rem;}.masthead p{font-size:.8rem;}.workspace{--workspace-height:max(560px,calc(100dvh - 245px));}.face-content{padding:7px 11px;}.sensor-note{font-size:.67rem;}}
-@media(min-width:1280px){.face-stage{min-height:150px;}}
-@media(max-width:1279px){.workspace{display:block;}.views{height:auto;grid-template-rows:auto;}.views .surface{height:clamp(230px,30vh,350px);flex:auto;}.face-card{margin-top:14px;height:auto;}.face-stage{height:430px;flex:auto;}.face-content{padding:14px;max-height:none;overflow:visible;}.emqx-settings{max-height:none;}}
-@media(max-width:610px){main{padding:14px 12px;}.views .surface{height:255px;}.face-stage{height:390px;}.sensor-details{grid-template-columns:auto 1fr auto 1fr;}.toolbar{padding:8px;}.face-views{gap:4px;}h2{font-size:.88rem;}}
-
-.face-credit{position:absolute;right:8px;bottom:9px;color:#4c6261;font-size:9px;line-height:1.35;background:#edf1f0dc;padding:2px 4px;max-width:60%;text-align:right;}.face-credit a{color:inherit;}
-.surface{cursor:crosshair;}.surface.pointer-locked{outline:2px solid var(--mint);outline-offset:-2px;}
-.channel{font-size:.6rem;min-height:32px;text-align:center;padding:3px;overflow-wrap:anywhere;}
-#hardware-status{font-size:.7rem;color:var(--muted);margin:0;}#hardware-actual{overflow-wrap:anywhere;}
-#hardware-stop{border-color:#bd866e;}#hardware-arm{background:#c9ec9e;color:#172019;}
-.browser-setup{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:10px 12px;margin-bottom:12px;}
-.browser-setup-head,.browser-connect-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}.browser-setup-head{justify-content:space-between;margin-bottom:7px;font-size:.75rem;}
-.browser-connect-row label{display:grid;gap:3px;font-size:.7rem;color:var(--muted);flex:1 1 145px;max-width:240px;}
-.browser-connect-row input{min-width:0;width:100%;background:#101416;color:inherit;border:1px solid #526256;border-radius:4px;padding:6px;}
-.browser-connect-row button{align-self:end;}#browser-usb-start{background:#c9ec9e;color:#172019;}#browser-usb-stop{border-color:#bd866e;}
-.browser-setup p{margin:5px 0 0;font-size:.72rem;}#browser-bridge-status{color:var(--mint);}
-.channels{min-height:0;overflow-y:auto;justify-content:flex-start;gap:5px;}
-.toolbar{flex-wrap:wrap;gap:8px;}.archive-control{flex-direction:column;align-items:flex-start;gap:3px;}.archive-control span{font-size:.66rem;color:var(--muted);}#archive-start{border-color:var(--mint);}
+:root{color-scheme:dark;font-family:"Segoe UI","Malgun Gothic",sans-serif;background:#101416;color:#edf1ec;--muted:#9dada6;--line:#303c38;--mint:#baf08a;--panel:#181e20}
+*{box-sizing:border-box}body{margin:0}main{max-width:1920px;margin:auto;padding:22px 26px 16px}h1,h2,p{margin:0}a{color:inherit}button,input{font:inherit}
+.masthead,.toolbar,.section-head,.view header,footer{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.masthead{margin-bottom:20px}h1{font-size:clamp(2rem,3.8vw,3.25rem);font-weight:660;line-height:1.05;letter-spacing:-.065em}h1 span{color:var(--mint)}.masthead p{margin-top:7px;color:var(--muted);font-size:.85rem}.quiet-link{font-size:.77rem;color:var(--muted);text-decoration:none}.quiet-link:hover{color:var(--mint)}
+.toolbar,.browser-setup{border:1px solid var(--line);background:var(--panel);border-radius:10px;margin-bottom:12px}.toolbar{padding:10px 12px;flex-wrap:wrap}.control,.buttons{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.control-label{color:var(--muted);font-size:.77rem;margin-right:4px}
+button{background:#252e2f;border:1px solid #3b4744;color:inherit;border-radius:6px;font-size:.78rem;min-height:33px;padding:6px 11px;white-space:nowrap;cursor:pointer}button:hover{background:#35453d}button[aria-pressed="true"]{color:#172116;background:var(--mint);border-color:var(--mint);font-weight:650}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.icon-button{font-size:1.12rem;line-height:1}
+h2{font-size:.95rem;font-weight:650}h2 small{margin-left:5px;color:var(--muted);font:500 .74rem ui-monospace,Consolas,monospace}.tag{color:var(--muted);font-size:.72rem;font-variant-numeric:tabular-nums}
+.browser-setup{padding:12px 14px}.section-head{margin-bottom:10px}.browser-connect-row{display:flex;flex-wrap:wrap;align-items:end;gap:8px}.browser-connect-row label{display:grid;gap:4px;color:var(--muted);font-size:.7rem;flex:1 1 140px;max-width:230px}.browser-connect-row input,.settings input,.connection input{min-width:0;width:100%;background:#101416;color:inherit;border:1px solid #46584e;border-radius:5px;padding:7px 9px}.browser-connect-row button{min-height:34px}#browser-usb-start,#hardware-arm{background:var(--mint);color:#172019}#browser-usb-stop,#hardware-stop{border-color:#a77766}
+.connection-status{display:flex;flex-wrap:wrap;gap:5px 18px;margin-top:11px;font-size:.72rem;color:var(--muted)}#browser-bridge-status{color:#d2e6c4}.sensor-details{display:flex;flex-wrap:wrap;gap:8px 28px;margin:10px 0 0;font-size:.7rem}.sensor-details>div{display:flex;gap:8px;min-width:0}.sensor-details dt{color:var(--muted)}.sensor-details dd{margin:0;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.connection-disclosures{display:flex;gap:8px 20px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:9px;margin-top:11px}.settings{font-size:.73rem;min-width:0}.settings[open]{flex:1 1 100%}.settings summary,.pose-options summary,.credits summary{cursor:pointer;color:var(--muted);font-size:.72rem}.settings summary:hover,.pose-options summary:hover{color:var(--mint)}.settings-body{max-width:900px;padding:12px 0 2px}.settings-body label{display:grid;gap:4px;margin-bottom:8px;font-size:.73rem;color:var(--muted)}.settings-body p{color:var(--muted);font-size:.72rem;line-height:1.6;margin-top:9px;overflow-wrap:anywhere}.settings-body .buttons{margin-top:9px}
+.workspace{--workspace-height:max(680px,calc(100dvh - 340px))}.views{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));height:var(--workspace-height);gap:12px}#renderer{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}.view{display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}.view header{position:relative;z-index:2;min-height:43px;padding:10px 13px;background:var(--panel)}.surface{position:relative;min-height:0;flex:1;cursor:crosshair;touch-action:none}.surface.pointer-locked{outline:2px solid var(--mint);outline-offset:-2px}.move{position:absolute;z-index:2;display:grid;grid-template-columns:repeat(3,29px);gap:4px;right:10px;bottom:10px}.move button{min-height:28px;padding:0;background:#192523e8}.move button:first-child{grid-column:2}.move button:nth-child(2){grid-column:1}
+.monitor-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,32%);flex:1;min-height:0}.channels{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:14px;border-left:1px solid var(--line);background:var(--panel);min-width:0;overflow:auto}.wall-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.channel{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-height:63px;border:1px solid #53664b;border-radius:6px;padding:7px 3px;color:#e5eee1;background:color-mix(in srgb,#5b703c var(--heat,0%),#25302b);font:600 .84rem ui-monospace,Consolas,monospace}.channel small{font-size:.65rem;font-weight:400;color:#b8c8b4}.motor-buttons{flex-direction:column;align-items:stretch}.motor-buttons button{font-size:.74rem}
+.face-stage{position:relative;z-index:2;flex:1;min-height:120px;background:#edf1f0}#face-renderer{position:absolute;inset:0;width:100%;height:100%;display:block}.face-content{position:relative;z-index:2;flex-shrink:0;padding:10px 13px 11px;background:var(--panel);border-top:1px solid var(--line);max-height:64%;overflow:auto}.face-content button{min-height:29px;font-size:.71rem;padding:4px 9px}.face-actions{display:flex;justify-content:space-between;gap:8px;margin-bottom:10px}.pose-group{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.pose-group label{display:grid;gap:5px;min-width:0;color:var(--muted);font-size:.7rem}.pose-group label>span{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}.pose-group output{color:#dce7d7;font-variant-numeric:tabular-nums}.pose-group input{width:100%;min-width:0;accent-color:var(--mint);margin:0}.pose-options{margin-top:10px}.pose-options[open] summary{margin-bottom:10px}.pose-options-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;flex-wrap:wrap}.pose-response{font-size:.7rem;display:flex;align-items:center;gap:5px;color:var(--muted)}.pose-response input{accent-color:var(--mint)}
+footer{margin-top:12px;align-items:flex-start;color:var(--muted);font-size:.7rem}.credits{text-align:right;max-width:45%}.credits span{display:block;margin-top:6px;line-height:1.6}.error{border:1px solid #bc816e;color:#ffc7b8;border-radius:6px;padding:12px;margin-bottom:12px}.error[hidden]{display:none}pre{overflow:auto;max-height:250px;background:#101416;padding:10px;border-radius:5px;font-size:.72rem}
+dialog{width:min(620px,calc(100vw - 24px));color:inherit;background:var(--panel);border:1px solid #526256;border-radius:10px;padding:18px}dialog::backdrop{background:#050909b8}.dialog-head,.connection{display:flex;gap:8px;align-items:center;justify-content:space-between}.connection{flex-wrap:wrap;margin:8px 0}.connection input{flex:1 1 220px}dialog label,dialog p{font-size:.75rem;color:var(--muted)}.topics{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:.75rem}.topics dd{margin:0;overflow-wrap:anywhere}
+.connection-status p{max-width:100%;overflow-wrap:anywhere}.face-stage{min-height:80px}.face-content{max-height:calc(100% - 123px)}
+@media(max-width:1000px){main{padding:18px 16px}.monitor-body{grid-template-columns:minmax(0,1fr) 180px}.channels{padding:10px}.workspace{--workspace-height:760px}.browser-connect-row label{max-width:none}.sensor-details{gap:8px 18px}}
+@media(max-width:680px){main{padding:16px 12px}.masthead{margin-bottom:15px}.masthead p{font-size:.75rem}.views{grid-template-columns:minmax(0,1fr);height:auto;grid-template-rows:none}.view{height:360px}.face-card{height:410px}.toolbar{gap:10px}.control-label{display:none}.browser-connect-row label{flex-basis:calc(50% - 8px)}.browser-connect-row button{flex:1}.sensor-details>div{flex:1 1 140px}.connection-status{gap:6px 14px}.monitor-body{grid-template-columns:minmax(0,1fr) 170px}.channel{min-height:59px;font-size:.77rem}.credits{max-width:40%}h1{font-size:2rem}}
 
 </style>
   <script type="module">
@@ -170,20 +39,26 @@ const maxStroke = 30;
 const referenceEye = [0, 1.56, 0.32];
 const coarseResolution = 2;
 const fineResolution = 30;
-const originalShapes = [
+const baseShapes = [
   { kind: 0, center: [-0.72, -0.73], half: [0.49, 0.49], height: 1.42, color: [0.74, 0.51, 0.34] },
   { kind: 1, center: [1.18, -0.52], half: [0.67, 0.67], height: 1.85, color: [0.42, 0.73, 0.63] },
   { kind: 2, center: [-0.76, 1.78], half: [0.52, 0.75], height: 1.58, color: [0.57, 0.59, 0.83] },
 ];
 const cubeShapes = [-0.48, 0.48].flatMap((x,column) => [0.44, 1.64].map((baseY,row) => ({
-  kind: 0, center: [x, -1.02 - 0.12 * ((column + row) % 2)], half: [0.28, 0.28],
+  kind: 0, center: [x + 3.15, -2.25 - 0.12 * ((column + row) % 2)], half: [0.28, 0.28],
   height: 0.56, baseY, color: row ? [0.52,0.70,0.86] : [0.82,0.61,0.38],
 })));
+const originalShapes = [...baseShapes,...cubeShapes,
+  { kind:0, center:[-2.75,-1.35],half:[.055,.65],height:1.9,color:[.68,.78,.81] },
+  { kind:0, center:[-3.25,-3.05],half:[.64,.38],height:.07,baseY:1.05,color:[.84,.65,.43] },
+  { kind:3, center:[-3.0,1.45],half:[.65,.65],height:1.55,color:[.79,.48,.42] },
+  { kind:4, center:[3.2,2.0],half:[.62,.62],height:1.8,color:[.47,.67,.81] },
+];
 const shapes = originalShapes.slice();
 function selectScene(name) {
-  if (!['original','cubes'].includes(name)) throw new Error('알 수 없는 장면');
+  if (name !== 'original') throw new Error('디지털 트윈은 SPZ 연동 후 사용할 수 있습니다.');
   // Keep the exported array stable for both ESM and the standalone bundle.
-  shapes.splice(0, shapes.length, ...(name === 'cubes' ? cubeShapes : originalShapes));
+  shapes.splice(0, shapes.length, ...originalShapes);
   return shapes;
 }
 const presets = {
@@ -193,6 +68,15 @@ const presets = {
 };
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+function movementOffset(strafe, longitudinal, heading) {
+  return [-strafe*Math.cos(heading)-longitudinal*Math.sin(heading),strafe*Math.sin(heading)-longitudinal*Math.cos(heading)];
+}
+
+function playerHeading(state) {
+  const camera=state.viewCameras.world;
+  return state.camera==='eye'?camera.look.yaw+state.headAngles.yaw:camera.orbit.yaw+Math.PI;
+}
 
 function getEyePositions(avatar, pose, correction) {
   const viewer = referenceEye.map((coordinate, index) => coordinate + pose[index]);
@@ -249,15 +133,34 @@ function hitShape(origin, direction, shape) {
     else if (rate < -1e-8) entry = Math.max(entry, -offset / rate);
     else if (offset > 0) return Infinity;
   }
+  if (shape.kind >= 3) {
+    const sides=shape.kind===3?3:6;
+    for(let i=0;i<sides;i++) {
+      const angle=(i+.5)*2*Math.PI/sides,c=Math.cos(angle),s=Math.sin(angle);
+      const offset=(origin[0]-x)/halfX*c+(origin[2]-z)/halfZ*s-Math.cos(Math.PI/sides);
+      const rate=direction[0]/halfX*c+direction[2]/halfZ*s;
+      if(rate>1e-8)exit=Math.min(exit,-offset/rate);
+      else if(rate< -1e-8)entry=Math.max(entry,-offset/rate);
+      else if(offset>0)return Infinity;
+    }
+  }
   return entry <= exit ? entry : Infinity;
 }
 
 function canStand(x, z) {
-  if (Math.abs(x) > 3.7 || Math.abs(z) > 3.7) return false;
+  if(!Number.isFinite(x)||!Number.isFinite(z))return false;
   const clearance = 0.20;
   return shapes.every(shape => {
+    if((shape.baseY??0)>1.6)return true;
     const dx = Math.abs(x - shape.center[0]);
     const dz = Math.abs(z - shape.center[1]);
+    if(shape.kind>=3){
+      const sides=shape.kind===3?3:6;
+      return Array.from({length:sides},(_,i)=>{
+        const angle=(i+.5)*2*Math.PI/sides;
+        return (x-shape.center[0])*Math.cos(angle)+(z-shape.center[1])*Math.sin(angle)>=shape.half[0]*Math.cos(Math.PI/sides)+clearance;
+      }).some(Boolean);
+    }
     return shape.kind === 1
       ? Math.hypot(dx, dz) >= shape.half[0] + clearance
       : dx >= shape.half[0] + clearance || dz >= shape.half[1] + clearance;
@@ -316,7 +219,7 @@ function makeCommand(tiles, session, sequence, now = Date.now()) {
   };
 }
 
-return { pitch, width, height, floor, wall, worldPerMm, maxStroke, coarseResolution, fineResolution, shapes, selectScene, presets, clamp, getEyePositions, canStand, makeLayout, sampleTarget, sampleLayout, commandTopic, statusTopic, makeCommand };
+return { pitch, width, height, floor, wall, worldPerMm, maxStroke, coarseResolution, fineResolution, shapes, selectScene, presets, clamp, movementOffset, playerHeading, getEyePositions, canStand, makeLayout, sampleTarget, sampleLayout, commandTopic, statusTopic, makeCommand };
 })();
 const hardwareModule = (() => {
 const { clamp, maxStroke } = modelModule;
@@ -588,7 +491,7 @@ function createFaceRenderer(canvas) {
   }
   tube([[-.07,.23,-1.23],[-.04,.29,-1.26],[0,.31,-1.27],[.04,.29,-1.26],[.07,.23,-1.23]],.013);
   const glasses=geometry(gp,gn,gi);
-  let view='iso',showWire=true;
+  let view='front',showWire=true;
   function drawPart(part,mode,color,alpha=1,unlit=false){
     gl.bindVertexArray(part.vao);gl.uniform3fv(matLoc,color);gl.uniform1f(alphaLoc,alpha);gl.uniform1i(unlitLoc,unlit?1:0);
     gl.drawElements(mode,part.count,gl.UNSIGNED_SHORT,0);
@@ -598,7 +501,7 @@ function createFaceRenderer(canvas) {
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     gl.viewport(0,0,w,h);gl.clearColor(.925,.94,.94,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(program);
-    gl.uniform4fv(qLoc,q);gl.uniform1f(aLoc,w/h);gl.uniform2f(camLoc,view==='front'?0:view==='side'?-Math.PI/2:.55,view==='iso'?-.04:0);
+    gl.uniform4fv(qLoc,q);gl.uniform1f(aLoc,w/h);gl.uniform2f(camLoc,view==='front'?0:.55,view==='iso'?-.04:0);
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);drawPart(head,gl.TRIANGLES,[.88,.90,.90]);gl.disable(gl.POLYGON_OFFSET_FILL);
     if(showWire){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);drawPart(wire,gl.LINES,[.18,.25,.26],.24,true);gl.depthMask(true);gl.disable(gl.BLEND);}
     drawPart(glasses,gl.TRIANGLES,[.13,.25,.24]);
@@ -699,7 +602,7 @@ function readSimulationAck(payload, command, now = Date.now()) {
 return { openMqtt, readSimulationAck };
 })();
 const sensor_uiModule = (() => {
-const { PoseReceiver, DisplayPose, anglesFromQuaternion, inverseQuaternion, multiplyQuaternion, quaternionFromAngles, poseSchema, sessionLimitMs } = poseModule;
+const { PoseReceiver, DisplayPose, anglesFromQuaternion, inverseQuaternion, multiplyQuaternion, quaternionFromAngles, sessionLimitMs } = poseModule;
 const { createFaceRenderer } = faceModule;
 
 function createSensorUI(onPose,onMode) {
@@ -707,7 +610,7 @@ function createSensorUI(onPose,onMode) {
   const receiver=new PoseReceiver(),displayPose=new DisplayPose();let face;
   try{face=createFaceRenderer(el('face-renderer'));}catch(e){el('sensor-status').textContent=e.message;}
   let mode='manual',active=false,started=0,lastQ=[0,0,0,1],reference=[0,0,0,1],display=[0,0,0,1];
-  let port,reader,writer,serialTask,demoTimer,timer,timerToken=0,buffer='',overlong=false,invalid=0;
+  let port,reader,writer,serialTask,timer,timerToken=0,buffer='',overlong=false,invalid=0;
   let log=[],logSize=0,lastStartSent=0,lastUsbPing=0;
   let poseFrame,latestPosition=null;
   const format=v=>(v*180/Math.PI).toFixed(1)+'°';
@@ -730,7 +633,7 @@ function createSensorUI(onPose,onMode) {
     applyDisplay(q);
     if(displayPose.moving()&&poseFrame==null)poseFrame=requestAnimationFrame(animatePose);
   }
-  function setMode(next){mode=next;el('sensor-source').textContent=({manual:'수동 입력',demo:'모의 센서',usb:'USB 센서',mqtt:'EMQX 센서'})[mode];
+  function setMode(next){mode=next;el('sensor-source').textContent=({manual:'수동 입력',usb:'USB 센서',mqtt:'EMQX 센서'})[mode];
     for(const b of document.querySelectorAll('[data-input-mode]'))b.setAttribute('aria-pressed',String(b.dataset.inputMode===next));onMode(mode);
   }
   function begin(next){receiver.reset();displayPose.reset();latestPosition=null;reference=[0,0,0,1];lastQ=[0,0,0,1];invalid=0;log=[];logSize=0;lastStartSent=0;lastUsbPing=0;el('sensor-log').disabled=true;el('pose-invalid').textContent='0';started=clock();active=true;setMode(next);el('sensor-stop').disabled=false;el('pose-calibration').textContent='대기';}
@@ -742,11 +645,11 @@ function createSensorUI(onPose,onMode) {
     const p=port;port=undefined;if(p){try{await p.close();}catch{}}
   }
   async function stop(reason='사용자 정지',sendStop=true){
-    timerToken++;active=false;clearInterval(demoTimer);demoTimer=undefined;cancelPoseFrame();
+    timerToken++;active=false;cancelPoseFrame();
     if(sendStop){try{await command('STOP');}catch{}}
     await closeSerial();
-    status(reason+' · 마지막 자세 고정');el('sensor-stop').disabled=true;el('sensor-age').textContent='종료';
-    el('sensor-usb').disabled=false;el('sensor-mqtt').disabled=false;el('sensor-demo').disabled=false;
+    setMode('manual');status(reason);el('sensor-stop').disabled=true;el('sensor-age').textContent=receiver.receivedAt==null?'—':'종료';
+    el('sensor-usb').disabled=false;el('sensor-mqtt').disabled=false;
   }
   function receive(payload,source){
     if(!active||source!==mode||clock()-started>=sessionLimitMs)return false;
@@ -766,7 +669,7 @@ function createSensorUI(onPose,onMode) {
     if(p.state==='calibrating'){status(p.calibration?.phase==='preparing'?'준비 중 · 센서를 잡고 정면으로 정렬해 주세요. 이어서 10초간 정지합니다.':'기준 자세 교정 중 · 정면을 보고 가만히 있어 주세요');return true;}
     lastQ=p.orientation.quaternion;
     latestPosition=p.position;updateDisplay();
-    status((mode==='demo'?'모의 데이터':'실제 센서 데이터')+(p.position?' · 회전 추정 / 웹캠 위치 입력':' · 회전 추정 / XYZ 미측정')+(p.quality?.gravityCorrection===false?' · 가속 중: 중력 보정 제외':''));
+    status(p.quality?.gravityCorrection===false?'추적 중 · 가속 감지':'추적 중');
     return true;
   }
   async function readSerial(p){
@@ -809,17 +712,7 @@ function createSensorUI(onPose,onMode) {
     await stop('입력 전환');begin('mqtt');status('EMQX 자세 수신 대기 · 아래 연결 설정에서 브로커에 연결하세요.');
   }
   el('sensor-mqtt').addEventListener('click',()=>void useMqtt());
-  async function useDemo({skipCalibration=false}={}){
-    await stop('입력 전환');begin('demo');let sequence=0;const session=crypto.randomUUID?.()??String(Date.now());
-    demoTimer=setInterval(()=>{
-      const t=clock()-started+(skipCalibration?13000:0),calElapsed=Math.max(0,t-3000),tracking=calElapsed>=10000;
-      receive({schema:poseSchema,deviceId:'browser-demo',session,sequence:sequence++,sampleMs:Math.round(t),elapsedMs:Math.round(t),state:tracking?'tracking':'calibrating',
-        orientation:tracking?{quaternion:quaternionFromAngles({yaw:.6*Math.sin((t-13000)/2200),pitch:.25*Math.sin((t-13000)/1600),roll:.18*Math.sin((t-13000)/1900)})}:null,
-        position:null,calibration:{phase:t<3000?'preparing':tracking?'complete':'collecting',remainingMs:t<3000?3000-t:Math.max(0,10000-calElapsed),progress:Math.min(1,calElapsed/10000)}},'demo');
-    },50);
-  }
-  el('sensor-demo').addEventListener('click',()=>void useDemo());
-  el('sensor-manual').addEventListener('click',async()=>{await stop('수동 입력');setMode('manual');status('수동 슬라이더 · 실제 센서 미연결');el('pose-xyz').textContent='미측정 · 위치 입력 유지';});
+  el('sensor-manual').addEventListener('click',async()=>{await stop('수동 체험');el('pose-xyz').textContent='미측정';});
   el('sensor-stop').addEventListener('click',()=>void stop());
   el('sensor-log').addEventListener('click',()=>{
     const url=URL.createObjectURL(new Blob(log,{type:'application/x-ndjson'})),a=document.createElement('a');a.href=url;a.download='cave-pose-'+mode+'.ndjson';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -852,7 +745,7 @@ function createSensorUI(onPose,onMode) {
   window.addEventListener('pagehide',()=>{clearInterval(timer);void stop('페이지 종료');});
   draw(display);
   return {receiveMqtt:payload=>receive(payload,'mqtt'),renderManual:angles=>{if(mode==='manual')draw(quaternionFromAngles(angles));},stop,
-    useMqtt,useDemo,getMode:()=>mode};
+    useMqtt,getMode:()=>mode};
 }
 
 return { createSensorUI };
@@ -1061,7 +954,7 @@ class BrowserBridge {
 return { BrowserBridge };
 })();
 const rendererModule = (() => {
-const { clamp, coarseResolution, floor, getEyePositions, height, shapes, wall, width, worldPerMm } = modelModule;
+const { clamp, coarseResolution, floor, getEyePositions, height, shapes, wall, width, worldPerMm, playerHeading } = modelModule;
 
 const vertexSource = `#version 300 es
 in vec3 position;
@@ -1141,12 +1034,38 @@ vec3 projectScene(vec3 origin, vec3 direction) {
       else if (rate < -0.00001) interval.x = max(interval.x, -offset / rate);
       else if (offset > 0.0) continue;
     }
+    if (kind >= 3) {
+      int sides = kind == 3 ? 3 : 6;
+      for (int edge = 0; edge < 6; edge++) {
+        if (edge >= sides) break;
+        float angle = (float(edge) + 0.5) * 6.28318530718 / float(sides);
+        vec2 n = vec2(cos(angle), sin(angle));
+        float offset = dot(local.xz / bounds.zw, n) - cos(3.14159265359 / float(sides));
+        float rate = dot(direction.xz / bounds.zw, n);
+        if (rate > 0.00001) interval.y = min(interval.y, -offset / rate);
+        else if (rate < -0.00001) interval.x = max(interval.x, -offset / rate);
+        else if (offset > 0.0) interval = vec2(100.0, -1.0);
+      }
+    }
     if (interval.x > interval.y || interval.x >= nearest) continue;
     nearest = interval.x;
     vec3 hit = local + direction * nearest;
     vec3 normal;
     if (abs(hit.y - h) < 0.001) normal = vec3(0.0, 1.0, 0.0);
+    else if (abs(hit.y) < 0.001) normal = vec3(0.0, -1.0, 0.0);
     else if (kind == 1) normal = normalize(vec3(hit.x, 0.0, hit.z));
+    else if (kind >= 3) {
+      int sides = kind == 3 ? 3 : 6;
+      float closest = 100.0;
+      normal = vec3(0.0, 0.0, 1.0);
+      for (int edge = 0; edge < 6; edge++) {
+        if (edge >= sides) break;
+        float angle = (float(edge) + 0.5) * 6.28318530718 / float(sides);
+        vec2 n = vec2(cos(angle), sin(angle));
+        float distance = abs(dot(hit.xz / bounds.zw, n) - cos(3.14159265359 / float(sides)));
+        if (distance < closest) { closest = distance; normal = normalize(vec3(n.x / bounds.z, 0.0, n.y / bounds.w)); }
+      }
+    }
     else if (kind == 2 && abs(hit.y - h * (hit.z + bounds.w) / (2.0 * bounds.w)) < 0.001) {
       normal = normalize(vec3(0.0, 1.0, -h / (2.0 * bounds.w)));
     } else if (abs(abs(hit.x) - bounds.z) < 0.001) normal = vec3(sign(hit.x), 0.0, 0.0);
@@ -1237,9 +1156,9 @@ class Mesh {
   }
 }
 
-function drawWorld(avatar, showAvatar) {
+function drawWorld(avatar, showAvatar, heading) {
   const mesh = new Mesh();
-  mesh.quad([-30, 0, -30], [30, 0, -30], [30, 0, 30], [-30, 0, 30], [0.20, 0.27, 0.25, 2]);
+  mesh.quad([-100, 0, -100], [100, 0, -100], [100, 0, 100], [-100, 0, 100], [0.20, 0.27, 0.25, 2]);
   for (const shape of shapes) {
     const [x, z] = shape.center;
     const [dx, dz] = shape.half;
@@ -1247,6 +1166,7 @@ function drawWorld(avatar, showAvatar) {
     const baseY = shape.baseY ?? 0;
     if (shape.kind === 0) mesh.box([x, baseY + h / 2, z], [dx * 2, h, dz * 2], shape.color);
     if (shape.kind === 1) mesh.cylinder([x, z], dx, h, shape.color, 32, baseY);
+    if (shape.kind >= 3) mesh.cylinder([x, z], dx, h, shape.color, shape.kind===3?3:6, baseY);
     if (shape.kind === 2) {
       const a = [x - dx, baseY, z - dz], b = [x + dx, baseY, z - dz];
       const c = [x + dx, baseY, z + dz], d = [x - dx, baseY, z + dz];
@@ -1259,18 +1179,27 @@ function drawWorld(avatar, showAvatar) {
   }
   if (showAvatar) {
     const [x, z] = avatar;
+    const body = new Mesh();
     const bright = [0.80, 0.98, 0.58];
     const ink = [0.25, 0.34, 0.30];
-    mesh.box([x, 0.94, z], [0.30, 0.53, 0.21], bright);
-    mesh.box([x, 1.39, z], [0.23, 0.24, 0.23], [0.96, 0.85, 0.65]);
-    mesh.box([x, 1.53, z], [0.26, 0.08, 0.30], ink);
+    body.box([0, 0.94, 0], [0.30, 0.53, 0.21], bright);
+    body.box([0, 1.39, 0], [0.23, 0.24, 0.23], [0.96, 0.85, 0.65]);
+    body.box([0, 1.53, 0], [0.26, 0.08, 0.30], ink);
+    body.box([0,1.4,.112],[.23,.18,.035],ink);
+    body.box([0,.98,.12],[.21,.30,.055],shade(bright,.62));
+    body.box([0,1.37,-.13],[.055,.045,.045],[.92,.77,.58]);
     for (const sign of [-1, 1]) {
-      mesh.box([x + sign * 0.094, 0.35, z], [0.123, 0.65, 0.135], ink);
-      mesh.box([x + sign * 0.206, 0.90, z], [0.078, 0.41, 0.10], shade(bright, 0.90));
+      body.box([sign * 0.094, 0.35, 0], [0.123, 0.65, 0.135], ink);
+      body.box([sign * 0.206, 0.90, 0], [0.078, 0.41, 0.10], shade(bright, 0.90));
     }
+    const rotation=heading-Math.PI,c=Math.cos(rotation),s=Math.sin(rotation);
+    for(let i=0;i<body.vertices.length;i+=7){
+      const px=body.vertices[i],pz=body.vertices[i+2];
+      body.vertices[i]=x+c*px+s*pz;body.vertices[i+2]=z-s*px+c*pz;
+    }
+    mesh.vertices.push(...body.vertices);
     const line = [0.66, 0.88, 0.47];
     mesh.box([x, 0.022, z - wall], [width, 0.024, 0.034], line);
-    mesh.box([x - wall, 0.022, z], [0.034, 0.024, width], line);
   }
   return mesh.vertices;
 }
@@ -1459,14 +1388,14 @@ function createRenderer(canvas, surfaces) {
     }
     const observer = state.camera === 'eye';
     const eyes = getEyePositions(state.avatar, state.headPosition, state.correction);
-    const worldKey = [state.avatar, state.camera, state.scene].join();
+    const heading=playerHeading(state);
+    const worldKey = [state.avatar, state.camera, state.scene, heading].join();
     if (lastWorld !== worldKey) {
-      upload(buffers.world, drawWorld(state.avatar, !observer));
+      upload(buffers.world, drawWorld(state.avatar, !observer, heading));
       updateSceneUniforms();
       lastWorld = worldKey;
     }
     if (lastCoarse !== coarse) {
-      upload(buffers.coarse, drawCave(coarse, true,[0]));
       upload(buffers.monitor, drawCave(coarse, true,[0]));
       updateFine(fine);
       lastCoarse = coarse;
@@ -1531,7 +1460,7 @@ return { panelCorners, createRenderer };
 const appModule = (() => {
 const {
   canStand, clamp, coarseResolution, commandTopic, fineResolution, makeCommand, makeLayout, maxStroke, presets,
-  sampleLayout, selectScene,
+  sampleLayout, selectScene, movementOffset,
 } = modelModule;
 const { hardwareTopic, hardwareStatusTopic, hardwareStatusSchema, channelForTile, pulseForTarget, makeHardwareCommand } = hardwareModule;
 const { createRenderer } = rendererModule;
@@ -1542,7 +1471,6 @@ const { BrowserBridge } = browser_bridgeModule;
 
 const byId = id => document.getElementById(id);
 const surfaces = [...document.querySelectorAll('[data-view]')];
-const presetButtons = [...document.querySelectorAll('[data-preset]')];
 const cameraButtons = [...document.querySelectorAll('[data-camera]')];
 const correctionButtons = [...document.querySelectorAll('[data-correction]')];
 const poseInputs = [...document.querySelectorAll('[data-position], [data-angle]')];
@@ -1570,7 +1498,6 @@ function initialState() {
 
 let state = initialState();
 let sensorUI;
-let archiveActive=false,archiveStarting=false,archiveTimer;
 let coarse;
 let fine;
 let render;
@@ -1587,15 +1514,12 @@ const cells = coarseLayout.map(tile => {
   if (tile.row === 1 && tile.column === 1) {
     const grid = document.createElement('div');
     grid.className = 'wall-grid';
-    const label = document.createElement('b');
-    label.textContent = tile.wall;
-    grid.append(label);
     byId('channel-grid').append(grid);
   }
   const cell = document.createElement('span');
   cell.className = 'channel';
   cell.style.gridRow = coarseResolution + 1 - tile.row;
-  cell.style.gridColumn = tile.column + 1;
+  cell.style.gridColumn = tile.column;
   byId('channel-grid').lastElementChild.append(cell);
   return cell;
 });
@@ -1612,7 +1536,7 @@ function updateTargets() {
   coarse.forEach((tile, index) => {
     const { id, targetMm } = tile;
     const value = targetMm.toFixed(1);
-    cells[index].textContent = `CH${channelForTile(tile)} · ${value}mm · ${pulseForTarget(targetMm)}µs`;
+    cells[index].replaceChildren(document.createTextNode(`${value} mm`),Object.assign(document.createElement('small'),{textContent:`${pulseForTarget(targetMm)} µs`}));
     cells[index].title = `${id} · ${value} mm → ${pulseForTarget(targetMm)}µs (명령값)`;
     cells[index].style.setProperty('--heat', `${100 * targetMm / maxStroke}%`);
   });
@@ -1631,7 +1555,6 @@ function move(dx, dz) {
   const nextZ = canStand(nextX, z + dz) ? z + dz : z;
   if (nextX === x && nextZ === z) return;
   state.avatar = [nextX, nextZ];
-  updateButtons(presetButtons, 'preset', '');
   updateTargets();
   requestRender();
 }
@@ -1646,10 +1569,8 @@ function draw(time) {
     const z = Math.sign(directions.reduce((sum, direction) => sum + direction[1], 0));
     const speed = 1.55 * dt / (Math.hypot(x, z) || 1);
     const controls = state.viewCameras[state.activeView];
-    if (document.pointerLockElement || state.camera === 'eye') {
-      const yaw = state.camera === 'eye' ? controls.look.yaw + state.headAngles.yaw : controls.orbit.yaw + Math.PI;
-      move((x*Math.cos(yaw)-z*Math.sin(yaw))*speed, (-x*Math.sin(yaw)-z*Math.cos(yaw))*speed);
-    } else move(x * speed, z * speed);
+    const yaw = state.camera === 'eye' ? controls.look.yaw + state.headAngles.yaw : controls.orbit.yaw + Math.PI;
+    const offset=movementOffset(x,z,yaw);move(offset[0]*speed,offset[1]*speed);
   } else {
     lastFrame = 0;
   }
@@ -1662,21 +1583,11 @@ function requestRender() {
   if (!frame) frame = requestAnimationFrame(draw);
 }
 
-for (const button of presetButtons) {
-  button.addEventListener('click', () => {
-    state.avatar = [...presets[button.dataset.preset]];
-    updateButtons(presetButtons, 'preset', button.dataset.preset);
-    updateTargets();
-  requestRender();
-  });
-}
-
 for (const button of document.querySelectorAll('[data-scene]')) button.addEventListener('click', () => {
+  if(button.disabled)return;
   state.scene = button.dataset.scene; selectScene(state.scene);
-  state.avatar = state.scene === 'cubes' ? [0,0] : [...presets.cylinder];
-  for(const preset of presetButtons)preset.disabled=state.scene!=='original';
+  state.avatar = [...presets.cylinder];
   updateButtons([...document.querySelectorAll('[data-scene]')], 'scene', state.scene);
-  updateButtons(presetButtons, 'preset', state.scene === 'cubes' ? '' : 'cylinder');
   updateTargets(); requestRender();
 });
 
@@ -1690,9 +1601,6 @@ for (const button of cameraButtons) {
 
 function updateCameraControls() {
   updateButtons(cameraButtons, 'camera', state.camera);
-  byId('pose-hint').textContent = state.camera === 'eye'
-    ? '눈 위치를 옮긴 상태에서 보정을 껐다 켜고, 왼쪽 위의 가상 공간과 패널에서 보이는 도형을 비교하세요.'
-    : '관찰 카메라를 고정한 채 눈 위치를 옮기고 보정을 껐다 켜면 패널에 그려진 이미지의 이동을 비교할 수 있습니다.';
 }
 
 for (const button of correctionButtons) {
@@ -1726,16 +1634,15 @@ for (const slider of poseInputs) {
 
 byId('reset').addEventListener('click', () => {
   byId('sensor-manual').click();
+  document.querySelector('[data-face-view="front"]').click();
   state = initialState();
   selectScene('original');
-  for(const preset of presetButtons)preset.disabled=false;
   document.exitPointerLock?.();
   updateButtons([...document.querySelectorAll('[data-scene]')], 'scene', 'original');
   for (const slider of poseInputs) {
     slider.value = 0;
     updatePoseInput(slider);
   }
-  updateButtons(presetButtons, 'preset', 'cylinder');
   updateCameraControls();
   updateButtons(correctionButtons, 'correction', 'on');
   updateTargets();
@@ -1762,7 +1669,9 @@ window.addEventListener('blur', () => {
 for (const button of document.querySelectorAll('[data-move]')) {
   button.addEventListener('click', () => {
     const [x, z] = button.dataset.move.split(',').map(Number);
-    move(x * 0.16, z * 0.16);
+    const camera=state.viewCameras.world;
+    const yaw=state.camera==='eye'?camera.look.yaw+state.headAngles.yaw:camera.orbit.yaw+Math.PI;
+    const offset=movementOffset(x,z,yaw);move(offset[0]*.16,offset[1]*.16);
   });
 }
 
@@ -1780,7 +1689,7 @@ document.addEventListener('mousemove',event => {
 document.addEventListener('pointerlockchange',() => {
   keys.clear();lastFrame=0;
   for(const surface of surfaces)surface.classList.toggle('pointer-locked',surface===document.pointerLockElement);
-  byId('mouse-hint').textContent=document.pointerLockElement?'마우스로 시점 회전 · WASD 이동 · Esc로 마우스 해제':'화면 클릭: 시점 조작 · Esc: 마우스 해제 · WASD: 이동';
+  byId('mouse-hint').textContent=document.pointerLockElement?'WASD 이동 / 마우스 회전 / Esc 해제':'화면 클릭 · 마우스 회전 / WASD 이동 / Esc 해제';
 });
 document.addEventListener('pointerlockerror',()=>{byId('mouse-hint').textContent='마우스 잠금이 허용되지 않았습니다. 화면을 다시 클릭하거나 터치로 드래그하세요.';});
 for (const surface of surfaces) {
@@ -1836,7 +1745,6 @@ function stopHardware(reason='실물 출력 정지') {
   byId('hardware-status').textContent=reason;
 }
 function receiveHardware(payload) {
-  if(archiveActive)return;
   let p;try{p=JSON.parse(payload);}catch{return;}
   if(p?.schema!==hardwareStatusSchema||typeof p.deviceSession!=='string'||!p.deviceSession||p.deviceSession.length>96
     ||!Number.isInteger(p.sequence)||p.sequence<0||!Array.isArray(p.channelsUs)||p.channelsUs.length!==4
@@ -1850,7 +1758,7 @@ function receiveHardware(payload) {
   hardwareLastSequence=p.sequence;hardwareState=p;hardwareReceivedAt=performance.now();
   if(hardwareRequested&&p.armed===false&&p.armId===hardwareArmId)stopHardware('보드가 실물 출력을 중단했습니다 · '+(p.reason??''));
   const ready=p.state==='tracking'&&p.pcaOk===true;
-  byId('hardware-arm').disabled=archiveActive||!ready||!connection?.connected;
+  byId('hardware-arm').disabled=!ready||!connection?.connected;
   byId('hardware-arm').textContent=hardwareRequested?'실물 출력 중':'실물 출력 켜기';
   byId('hardware-status').textContent=`${p.armed?'출력 중':'출력 OFF'} · ${p.state} · 남은 ${Math.max(0,Math.ceil((300000-p.elapsedMs)/1000))}초`;
   byId('hardware-actual').textContent=p.channelsUs.map((us,ch)=>`CH${ch}: ${us==null?'OFF':us+'µs'}`).join(' / ');
@@ -1860,7 +1768,6 @@ function receiveHardware(payload) {
   }
 }
 byId('hardware-arm').addEventListener('click',()=>{
-  if(archiveActive)return;
   if(hardwareRequested){stopHardware();return;}
   if(!hardwareState||hardwareState.state!=='tracking'||performance.now()-hardwareReceivedAt>2000||!connection?.connected)return;
   hardwareArmId=crypto.randomUUID?.()??String(Date.now());hardwareRequested=true;
@@ -1928,7 +1835,7 @@ byId('download').addEventListener('click', () => {
 function showConnection(message, ready = false) {
   mqttReady=ready;
   byId('mqtt-status').textContent = message;
-  byId('live-badge').textContent = archiveActive?'시뮬레이션 · 실물 미출력':ready ? 'MQTT 연결' : '장치 미연결';
+  byId('live-badge').textContent = ready ? 'MQTT 연결' : '실물 미연결';
   if(!ready){
     stopHardware('MQTT 연결 종료 · 출력 중단');byId('hardware-arm').disabled=true;
     if(browserBridge?.busy)void browserBridge.stop('MQTT 연결 종료');
@@ -1936,7 +1843,7 @@ function showConnection(message, ready = false) {
   byId('send').disabled = !ready;
   byId('sensor-broker-status').textContent = message;
   byId('sensor-broker-connect').textContent=ready?'1. MQTT 연결 해제':'1. MQTT 연결';
-  byId('browser-usb-start').disabled=archiveActive||!ready||!!browserBridge?.busy;
+  byId('browser-usb-start').disabled=!ready||!!browserBridge?.busy;
 }
 
 byId('connection').addEventListener('submit', async event => {
@@ -2005,7 +1912,6 @@ sensorUI = createSensorUI((angles, position) => {
   }
   requestRender();
 }, source => {
-  if(archiveActive&&source!=='demo')leaveArchiveUI('시뮬레이션 종료 · 입력 방식 변경');
   for(const slider of poseInputs.filter(x=>x.dataset.angle))slider.disabled=source!=='manual';
   if(source==='manual')for(const slider of poseInputs.filter(x=>x.dataset.angle)){
     const degrees=state.headAngles[slider.dataset.angle]*180/Math.PI;
@@ -2015,17 +1921,16 @@ sensorUI = createSensorUI((angles, position) => {
   requestRender();
 });
 byId('sensor-broker-connect').addEventListener('click', async () => {
-  if(archiveActive)await stopArchive();
   byId('broker').value=byId('sensor-broker').value.trim();
   byId('connection').requestSubmit();
 });
 function updateBridgeControls(message) {
   const busy=!!browserBridge?.busy;
-  byId('browser-usb-start').disabled=archiveActive||!mqttReady||busy;
+  byId('browser-usb-start').disabled=!mqttReady||busy;
   byId('browser-usb-stop').disabled=!busy;
   byId('browser-bridge-status').textContent=message;
   byId('browser-log').disabled=!browserBridge?.serialLog.length;
-  for(const id of ['sensor-usb','sensor-demo','sensor-manual','sensor-mqtt'])byId(id).disabled=busy;
+  for(const id of ['sensor-usb','sensor-manual','sensor-mqtt'])byId(id).disabled=busy;
 }
 browserBridge=new BrowserBridge({
   uiReady:()=>mqttReady&&!!connection?.connected,
@@ -2036,7 +1941,7 @@ browserBridge=new BrowserBridge({
   },
   beforeRun:()=>sensorUI.useMqtt(),
   onState:({message})=>updateBridgeControls(message),
-  onTime:seconds=>{byId('browser-remaining').textContent=seconds+'초';byId('browser-log').disabled=!browserBridge.serialLog.length;},
+  onTime:seconds=>{byId('sensor-remaining').textContent=seconds+'초';byId('browser-log').disabled=!browserBridge.serialLog.length;},
   onStopping:reason=>{stopHardware(reason);byId('hardware-arm').disabled=true;},
   onStopped:reason=>{void sensorUI.stop(reason,false);byId('hardware-arm').disabled=true;},
   onSettled:()=>updateBridgeControls(byId('browser-bridge-status').textContent),
@@ -2048,44 +1953,11 @@ byId('browser-usb-start').addEventListener('click',()=>{
   void browserBridge.startFromUserGesture(connectionSettings);
 });
 byId('browser-usb-stop').addEventListener('click',()=>void browserBridge.stop('사용자 전체 정지'));
-byId('sensor-stop').addEventListener('click',()=>{if(browserBridge.busy)void browserBridge.stop('사용자 전체 정지');if(archiveActive)void stopArchive();});
+byId('sensor-stop').addEventListener('click',()=>{if(browserBridge.busy)void browserBridge.stop('사용자 전체 정지');});
 byId('browser-log').addEventListener('click',()=>{
   const url=URL.createObjectURL(new Blob([browserBridge.exportLog()],{type:'application/x-ndjson'}));
   const a=document.createElement('a');a.href=url;a.download='cave-browser-usb.ndjson';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
-function leaveArchiveUI(message) {
-  archiveActive=false;clearTimeout(archiveTimer);archiveTimer=null;
-  byId('archive-start').disabled=false;byId('archive-stop').disabled=true;
-  byId('archive-status').textContent=message;
-  byId('hardware-arm').disabled=true;
-  byId('browser-usb-start').disabled=!mqttReady||browserBridge.busy;
-}
-async function stopArchive(message='시뮬레이션 정지 · 마지막 화면 유지') {
-  leaveArchiveUI(message);await sensorUI.stop(message,false);
-  byId('live-badge').textContent='시뮬레이션 종료 · 실물 미출력';
-}
-byId('archive-start').addEventListener('click',async()=>{
-  if(archiveActive||archiveStarting)return;
-  archiveStarting=true;byId('archive-start').disabled=true;
-  try{
-    stopHardware('보드 없는 시뮬레이션 시작');await browserBridge.stop('시뮬레이션으로 전환');
-    const previous=connection;connection=undefined;connectionSettings=undefined;previous?.end(true);
-    showConnection('시뮬레이션 · MQTT 연결 불필요');byId('connect').textContent='연결';
-    hardwareState=undefined;hardwareLastSequence=-1;hardwareReceivedAt=0;
-    archiveActive=true;
-    document.querySelector('[data-scene="cubes"]').click();
-    await sensorUI.useDemo({skipCalibration:true});
-    byId('archive-start').disabled=true;byId('archive-stop').disabled=false;
-    byId('archive-status').textContent='시뮬레이션 · WASD로 이동 / 눈 시점으로 회전 확인 · 최대5분';
-    byId('live-badge').textContent='시뮬레이션 · 실물 미출력';
-    byId('hardware-status').textContent='가상 목표만 계산 · USB·MQTT·모터 명령 없음';
-    byId('hardware-actual').textContent='실물 위치·출력 피드백 없음';
-    byId('hardware-arm').disabled=true;byId('browser-usb-start').disabled=true;
-    archiveTimer=setTimeout(()=>void stopArchive('시뮬레이션 5분 제한 도달'),300000);
-  }finally{archiveStarting=false;}
-});
-byId('archive-stop').addEventListener('click',()=>void stopArchive());
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&archiveActive)void stopArchive('페이지 숨김 · 시뮬레이션 정지');});
 function initRenderer() {
   try {
     render = createRenderer(canvas, surfaces);
@@ -2110,10 +1982,10 @@ function fitWorkspace(){
   if(innerWidth<1280)return;
   const work=document.querySelector('.workspace'),footer=document.querySelector('footer');
   const top=work.getBoundingClientRect().top+scrollY;
-  const height=Math.floor(Math.max(380,innerHeight-top-footer.getBoundingClientRect().height-26));
+  const height=Math.floor(Math.max(680,innerHeight-top-footer.getBoundingClientRect().height-26));
   const value=height+'px';if(work.style.getPropertyValue('--workspace-height')!==value)work.style.setProperty('--workspace-height',value);
 }
-new ResizeObserver(fitWorkspace).observe(document.querySelector('.pose-panel'));
+new ResizeObserver(fitWorkspace).observe(document.querySelector('.browser-setup'));
 window.addEventListener('resize',fitWorkspace);
 fitWorkspace();
 window.addEventListener('resize', requestRender);
@@ -2125,160 +1997,120 @@ return {  };
 </script>
 </head>
 <body>
-  <main>
-    <header class="masthead">
-      <div>
-        <h1>Interactive <span>CAVE</span></h1>
-        <p>가상 표면을 움직이는 벽으로</p>
-      </div>
-      <div class="session"><span class="dot"></span> 센서 연결 시험 <span class="muted">/</span> 5분 제한</div>
-    </header>
+<main>
+  <header class="masthead">
+    <div><h1>Interactive <span>CAVE</span></h1><p>가상 표면을 움직이는 벽으로</p></div>
+    <a class="quiet-link" href="./demo.html">실물 시연 ↗</a>
+  </header>
 
-    <section class="toolbar" aria-label="시연 제어">
-      <div class="control archive-control"><div class="buttons"><button id="archive-start" type="button">보드 없이 시뮬레이션</button><button id="archive-stop" type="button" disabled>시뮬레이션 정지</button></div><span id="archive-status">USB·브로커 없이 체험</span></div>
-      <div class="control">
-        <span class="control-label">장면</span>
-        <div class="buttons" aria-label="공간 선택"><button type="button" data-scene="original" aria-pressed="true">기존 맵</button><button type="button" data-scene="cubes" aria-pressed="false">패널 큐브</button></div>
-        <div class="buttons" aria-label="아바타 시작 위치">
-          <button type="button" data-preset="box" aria-pressed="false">블록</button>
-          <button type="button" data-preset="cylinder" aria-pressed="true">원기둥</button>
-          <button type="button" data-preset="ramp" aria-pressed="false">경사면</button>
-        </div>
-      </div>
-      <div class="control">
-        <div class="buttons" aria-label="카메라 시점">
-          <button type="button" data-camera="overview" aria-pressed="true">3인칭</button>
-          <button type="button" data-camera="eye" aria-pressed="false">눈 시점</button>
-        </div>
-        <button id="reset" class="icon-button" type="button" aria-label="시연 초기화" title="시연 초기화">↺</button>
-      </div>
-    </section>
+  <section class="toolbar" aria-label="공간과 시점">
+    <div class="control"><span class="control-label">장면</span><div class="buttons" aria-label="공간 선택">
+      <button type="button" data-scene="original" aria-pressed="true">기존 맵</button>
+      <button type="button" data-scene="digital-twin" aria-pressed="false" disabled title="사색의 광장 SPZ 연동은 다음 작업에서 추가합니다">디지털 트윈</button>
+    </div></div>
+    <div class="control"><div class="buttons" aria-label="카메라 시점">
+      <button type="button" data-camera="overview" aria-pressed="true">3인칭</button>
+      <button type="button" data-camera="eye" aria-pressed="false">눈 시점</button>
+    </div><button id="reset" class="icon-button" type="button" aria-label="시연 초기화" title="초기화">↺</button></div>
+  </section>
 
-    <section class="pose-panel" aria-labelledby="pose-title">
-      <div class="pose-head">
-        <h2 id="pose-title">안경 위치 · 자세 <small id="pose-direction-version">상하·기울기 반전 적용</small></h2>
-        <div class="buttons" aria-label="패널 위치 보정">
-          <button type="button" data-correction="on" aria-pressed="true">보정 켬</button>
-          <button type="button" data-correction="off" aria-pressed="false">보정 끔</button>
-        </div>
-      </div>
-      <div class="pose-controls">
-        <div class="pose-group" role="group" aria-label="눈 위치">
-          <label><span>좌우 <output for="eye-x">0 cm</output></span><input id="eye-x" type="range" min="-50" max="50" value="0" data-position="0"></label>
-          <label><span>높이 <output for="eye-y">0 cm</output></span><input id="eye-y" type="range" min="-45" max="45" value="0" data-position="1"></label>
-          <label><span>앞뒤 <output for="eye-z">0 cm</output></span><input id="eye-z" type="range" min="-45" max="45" value="0" data-position="2"></label>
-        </div>
-        <div class="pose-group" role="group" aria-label="안경 방향">
-          <label><span>좌우 회전 <output for="head-yaw">0°</output></span><input id="head-yaw" type="range" min="-50" max="50" value="0" data-angle="yaw"></label>
-          <label><span>상하 회전 <output for="head-pitch">0°</output></span><input id="head-pitch" type="range" min="-35" max="35" value="0" data-angle="pitch"></label>
-          <label><span>좌우 기울기 <output for="head-roll">0°</output></span><input id="head-roll" type="range" min="-45" max="45" value="0" data-angle="roll"></label>
-        </div>
-      </div>
-      <p id="pose-hint">관찰 카메라를 고정한 채 눈 위치를 옮기고 보정을 껐다 켜면 패널에 그려진 이미지의 이동을 비교할 수 있습니다.</p>
-    </section>
-
-    <section class="browser-setup" aria-labelledby="browser-setup-title">
-      <div class="browser-setup-head"><h2 id="browser-setup-title">실물 연결 <small>이 페이지에서 바로 실행</small></h2><span>남은 시간 <output id="browser-remaining">—</output></span></div>
-      <div class="browser-connect-row">
-        <label>MQTT 아이디<input id="mqtt-user" autocomplete="off" spellcheck="false"></label>
-        <label>MQTT 비밀번호<input id="mqtt-password" type="password" autocomplete="off"></label>
-        <button id="sensor-broker-connect" type="button">1. MQTT 연결</button>
-        <button id="browser-usb-start" type="button" disabled>2. ESP32 USB 연결·시작</button>
-        <button id="browser-usb-stop" type="button" disabled>전체 정지·USB 해제</button>
-        <button id="browser-log" type="button" disabled>연결 로그 저장</button>
-      </div>
-      <p id="sensor-broker-status" role="status">MQTT 미연결</p>
-      <p id="browser-bridge-status" role="status">MQTT 연결 → ESP32 USB 선택 → 3초 준비·10초 정지 → 우하단 실물 출력 켜기</p>
-      <p class="sensor-note">Chrome/Edge · PowerShell 필요 없음 · 다른 프로그램의 COM6 사용을 종료해 주세요. 최대 5분 후 자동 종료합니다. 이 탭을 숨기면 전체 정지합니다.</p>
-    </section>
-
-    <div id="error" class="error" role="alert" hidden></div>
-    <noscript><p class="error">시연을 열려면 JavaScript를 활성화해 주세요.</p></noscript>
-    <div class="workspace">
-    <section id="views" class="views" aria-label="동기화된 3D 화면">
-      <canvas id="renderer" aria-hidden="true"></canvas>
-      <article class="view">
-        <header><h2>가상 공간</h2><span class="tag">테스트 장면</span></header>
-        <div class="surface" data-view="world" aria-label="아바타, 테스트 도형, 주변 표면 샘플링 영역">
-          <span class="view-label">WASD · 방향키로 이동</span>
-          <output id="avatar-pos" class="position"></output>
-          <div class="move" aria-label="아바타 이동">
-            <button type="button" data-move="0,-1" aria-label="앞으로">↑</button>
-            <button type="button" data-move="-1,0" aria-label="왼쪽">←</button>
-            <button type="button" data-move="0,1" aria-label="뒤로">↓</button>
-            <button type="button" data-move="1,0" aria-label="오른쪽">→</button>
+  <section class="browser-setup" aria-labelledby="browser-setup-title">
+    <div class="section-head"><h2 id="browser-setup-title">실물 연결</h2><span id="live-badge" class="tag">실물 미연결</span></div>
+    <div class="browser-connect-row">
+      <label>MQTT 아이디<input id="mqtt-user" autocomplete="off" spellcheck="false"></label>
+      <label>MQTT 비밀번호<input id="mqtt-password" type="password" autocomplete="off"></label>
+      <button id="sensor-broker-connect" type="button">1. MQTT 연결</button>
+      <button id="browser-usb-start" type="button" disabled>2. ESP32 USB 연결·시작</button>
+      <button id="browser-usb-stop" type="button" disabled>전체 정지·USB 해제</button>
+    </div>
+    <div class="connection-status" aria-live="polite">
+      <p id="sensor-broker-status">MQTT 미연결</p><p id="browser-bridge-status">USB 미연결</p><p id="sensor-status">수동 체험</p><p id="hardware-status">출력 OFF</p>
+    </div>
+    <dl class="sensor-details">
+      <div><dt>교정</dt><dd id="pose-calibration">—</dd></div>
+      <div><dt>최근 수신</dt><dd id="sensor-age">—</dd></div>
+      <div><dt>남은 시간</dt><dd id="sensor-remaining">—</dd></div>
+      <div><dt>장치</dt><dd id="pose-device">미연결</dd></div>
+      <div><dt>제외 메시지</dt><dd id="pose-invalid">0</dd></div>
+    </dl>
+    <div class="connection-disclosures">
+      <details class="settings"><summary>연결 설정</summary>
+        <div class="settings-body">
+          <label>WSS 주소<input id="sensor-broker" value="wss://gf9ca91f.ala.asia-southeast1.emqxsl.com:8084/mqtt" spellcheck="false"></label>
+          <label>자세 토픽<input id="sensor-topic" value="ipc/cave/v1/pose" spellcheck="false"></label>
+          <div class="buttons source-buttons">
+            <button id="sensor-manual" type="button" data-input-mode="manual" aria-pressed="true">수동</button>
+            <button id="sensor-usb" type="button" data-input-mode="usb" aria-pressed="false">USB 센서만</button>
+            <button id="sensor-mqtt" type="button" data-input-mode="mqtt" aria-pressed="false">EMQX 수신</button>
+            <button id="sensor-stop" type="button" disabled>센서 정지</button>
           </div>
+          <p>일반 실물 연동은 상단의 MQTT 연결 → ESP32 USB 연결·시작을 사용하세요. 위 입력 방식은 별도 센서 연결을 위한 옵션입니다.</p>
         </div>
-      </article>
-      <article class="view">
-        <header><h2>미니어처 CAVE <small>2×2 · A면</small></h2><span class="tag accent">투영 · 이상 동작</span></header>
-        <div class="surface" data-view="coarse" aria-label="A면 4개 패널과 시점 보정 영상">
-          <span class="view-label">한 면 · 4패널</span>
+      </details>
+      <details class="settings"><summary>센서 원시값 · 로그</summary>
+        <div class="settings-body"><pre id="pose-raw">센서 수신 대기</pre>
+          <div class="buttons"><button id="browser-log" type="button" disabled>연결 로그 저장</button><button id="sensor-log" type="button" disabled>센서 로그 저장</button><button id="inspect" type="button" aria-haspopup="dialog">명령 데이터</button></div>
+          <p id="hardware-actual">PCA 미연결</p><p>눈 XYZ <span id="pose-xyz">미측정</span></p>
+          <p>표시 PWM은 보드에 적용한 명령값이며 실제 위치 측정값은 아닙니다. 로그는 최대8백만 문자·6500개를 보관하며 인증 정보는 저장하지 않습니다.</p>
         </div>
-      </article>
-      <article class="view">
-        <header><h2>고해상도 CAVE <small>30×30</small></h2><span class="tag accent">투영 · 이상 동작</span></header>
-        <div class="surface" data-view="fine" aria-label="같은 크기 L자 1800개 패널과 시점 보정 영상">
-          <span class="view-label">두 벽 · 1,800패널</span>
+      </details>
+      <details class="settings"><summary>연결 도움말</summary>
+        <div class="settings-body"><p>Chrome/Edge에서 다른 프로그램의 USB 포트 사용을 종료한 뒤 연결하세요. 3초 준비·10초 정지 교정 후 tracking을 확인하고 서보 외부5V를 켠 다음 실물 출력을 켭니다.</p>
+          <p>실물 세션은 최대5분이며 USB·MQTT 단절이나 탭 숨김 시 정지합니다. 자동으로 다시 시작하지 않습니다.</p>
+          <p>센서는 +X 오른쪽 / +Y 정면 / +Z 위를 기준으로 정렬합니다. 중력으로 수직을 맞추며 yaw는 시간이 지나면 오차가 쌓일 수 있습니다. 눈 XYZ는 미측정입니다.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <div id="error" class="error" role="alert" hidden></div>
+  <noscript><p class="error">JavaScript를 활성화해 주세요.</p></noscript>
+  <div class="workspace">
+    <section id="views" class="views" aria-label="동기화된 네 화면">
+      <canvas id="renderer" aria-hidden="true"></canvas>
+      <article class="view world-card">
+        <header><h2>가상 공간</h2><output id="avatar-pos" class="tag"></output></header>
+        <div class="surface" data-view="world" aria-label="플레이어와 테스트 도형">
+          <div class="move" aria-label="플레이어 이동"><button type="button" data-move="0,-1" aria-label="앞으로">↑</button><button type="button" data-move="-1,0" aria-label="왼쪽">←</button><button type="button" data-move="0,1" aria-label="뒤로">↓</button><button type="button" data-move="1,0" aria-label="오른쪽">→</button></div>
         </div>
       </article>
       <article class="view monitor">
-        <header><h2>하드웨어 모니터</h2><span id="live-badge" class="tag">장치 미연결</span></header>
+        <header><h2>하드웨어 모니터 <small>2×2</small></h2><span id="peak" class="tag"></span></header>
         <div class="monitor-body">
-          <div class="surface" data-view="monitor" aria-label="미연결 상태의 미니어처 모형">
-            <span class="view-label">패널 목표 표시 · 위치 실측 아님</span>
+          <div class="surface" data-view="monitor" aria-label="한 면의 2×2 패널"></div>
+          <div class="channels"><div id="channel-grid" aria-label="네 패널의 목표값"></div><div class="buttons motor-buttons"><button id="hardware-arm" type="button" disabled>실물 출력 켜기</button><button id="hardware-stop" type="button">출력 정지</button></div></div>
+        </div>
+      </article>
+      <article class="view fine-card">
+        <header><h2>고해상도 CAVE <small>30×30</small></h2><span class="tag">2면</span></header>
+        <div class="surface" data-view="fine" aria-label="두 면의 고해상도 CAVE"></div>
+      </article>
+      <article class="view face-card" aria-labelledby="face-title">
+        <header><h2 id="face-title">머리 자세 <small>IMU</small></h2><span id="sensor-source" class="tag">수동 입력</span></header>
+        <div class="face-stage"><canvas id="face-renderer" aria-label="머리 회전 미리보기"></canvas></div>
+        <div class="face-content">
+          <div class="face-actions"><div class="buttons face-views"><button type="button" data-face-view="front" aria-pressed="true">정면</button><button type="button" data-face-view="iso" aria-pressed="false">입체</button><button id="sensor-neutral" type="button">현재 자세를 정면으로</button></div></div>
+          <div class="pose-group" role="group" aria-label="머리 회전">
+            <label><span>좌우 회전 <output id="pose-yaw" for="head-yaw">0.0°</output></span><input id="head-yaw" type="range" min="-50" max="50" value="0" data-angle="yaw"></label>
+            <label><span>상하 회전 <output id="pose-pitch" for="head-pitch">0.0°</output></span><input id="head-pitch" type="range" min="-35" max="35" value="0" data-angle="pitch"></label>
+            <label><span>좌우 기울기 <output id="pose-roll" for="head-roll">0.0°</output></span><input id="head-roll" type="range" min="-45" max="45" value="0" data-angle="roll"></label>
           </div>
-          <div class="channels">
-            <div class="channels-head"><strong>목표 변위 → PWM</strong><span>0–30mm</span></div>
-            <div id="channel-grid" aria-label="A면의 4채널 목표 변위"></div>
-            <p class="axis-label">위 CH0·1 / 아래 CH2·3 · 0→600µs / 30→2150µs</p>
-            <div class="buttons"><button id="hardware-arm" type="button" disabled>실물 출력 켜기</button><button id="hardware-stop" type="button">출력 정지</button></div>
-            <p id="hardware-status" role="status">노트북 중계기와 MQTT 연결 대기 · 기본 OFF</p>
-            <p id="hardware-actual" class="axis-label">PCA 명령 확인 대기 · 모터 위치 피드백 없음</p>
-            <div class="channel-foot">
-              <button id="inspect" type="button" aria-haspopup="dialog">연결 · 데이터</button>
-              <span id="peak"></span>
-            </div>
-          </div>
+          <details class="pose-options"><summary>위치 · 보정</summary><div class="pose-group" role="group" aria-label="눈 위치">
+            <label><span>좌우 <output for="eye-x">0 cm</output></span><input id="eye-x" type="range" min="-50" max="50" value="0" data-position="0"></label>
+            <label><span>높이 <output for="eye-y">0 cm</output></span><input id="eye-y" type="range" min="-45" max="45" value="0" data-position="1"></label>
+            <label><span>앞뒤 <output for="eye-z">0 cm</output></span><input id="eye-z" type="range" min="-45" max="45" value="0" data-position="2"></label>
+          </div><div class="pose-options-row"><div class="buttons"><button type="button" data-correction="on" aria-pressed="true">보정 켬</button><button type="button" data-correction="off" aria-pressed="false">보정 끔</button></div><label class="pose-response"><input id="sensor-soften" type="checkbox" checked> 미세 움직임 완화</label></div></details>
         </div>
       </article>
     </section>
-
-    <aside class="view face-card" aria-labelledby="face-title">
-      <header><h2 id="face-title">머리 자세 <small>IMU</small></h2><span id="sensor-source" class="tag accent">수동 입력</span></header>
-      <div class="face-stage"><canvas id="face-renderer" aria-label="안경을 쓴 얼굴의 회전 추정 메쉬"></canvas><span class="view-label">회전 추정 · 눈 XYZ 위치 미측정</span><span class="face-credit"><a href="https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf/LeePerrySmith" target="_blank" rel="noopener">Lee Perry-Smith / Infinite-Realities</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY3.0</a> · 형상 편집</span></div>
-      <div class="face-content">
-        <div class="buttons face-views"><button type="button" data-face-view="front" aria-pressed="false">정면</button><button type="button" data-face-view="iso" aria-pressed="true">입체</button><button type="button" data-face-view="side" aria-pressed="false">측면</button><button id="sensor-neutral" type="button">현재 자세를 정면으로</button></div>
-        <div class="pose-readings"><span>좌우 회전<b id="pose-yaw">0.0°</b></span><span>상하 회전<b id="pose-pitch">0.0°</b></span><span>좌우 기울기<b id="pose-roll">0.0°</b></span></div>
-        <p id="pose-direction" class="sensor-note">방향 보정 적용 · 좌우 회전 유지 / 상하 회전·좌우 기울기 반전</p>
-        <p class="sensor-note">눈 XYZ <strong id="pose-xyz">미측정 · 위치 입력 유지</strong></p>
-        <label class="pose-response"><input id="sensor-soften" type="checkbox" checked> 미세 움직임 완화 <span>yaw 유지 · pitch/roll 반전</span></label>
-        <div class="buttons source-buttons"><button id="sensor-manual" type="button" data-input-mode="manual" aria-pressed="true">수동</button><button id="sensor-demo" type="button" data-input-mode="demo" aria-pressed="false">모의 시험</button><button id="sensor-usb" type="button" data-input-mode="usb" aria-pressed="false">USB 센서만</button><button id="sensor-mqtt" type="button" data-input-mode="mqtt" aria-pressed="false">EMQX 수신</button><button id="sensor-stop" type="button" disabled>시험 정지</button></div>
-        <p id="sensor-status" role="status">수동 슬라이더 · 실제 센서 미연결</p>
-        <dl class="sensor-details"><dt>교정</dt><dd id="pose-calibration">대기</dd><dt>최근 수신</dt><dd id="sensor-age">—</dd><dt>남은 시간</dt><dd id="sensor-remaining">300초</dd><dt>장치</dt><dd id="pose-device">미연결</dd><dt>제외 메시지</dt><dd id="pose-invalid">0</dd></dl>
-        <details class="emqx-settings"><summary>EMQX 연결 설정</summary><p>실물 연동은 페이지 상단의 MQTT 연결과 ESP32 USB 연결·시작을 사용하세요. 아래는 서버 주소와 외부 중계 수신 설정입니다.</p>
-          <label for="sensor-broker">WSS 주소</label><input id="sensor-broker" value="wss://gf9ca91f.ala.asia-southeast1.emqxsl.com:8084/mqtt" spellcheck="false">
-          <label for="sensor-topic">자세 토픽</label><input id="sensor-topic" value="ipc/cave/v1/pose" spellcheck="false">
-          <p>페이지 USB 중계의 자세 토픽은 ipc/cave/v1/pose입니다. 인증 정보는 메모리에만 사용하며 저장·다운로드하지 않습니다. 서버 CA는 브라우저가 검증합니다.</p>
-        </details>
-        <details class="emqx-settings"><summary>센서 원시값 · 로그</summary><pre id="pose-raw">센서 수신 대기</pre><button id="sensor-log" type="button" disabled>센서 NDJSON 저장</button><p>현재 시험의 센서 메시지만 최대8백만 문자·6500개까지 보관하며 초과하면 오래된 기록부터 지운다. 인증 정보는 포함하지 않는다.</p></details>
-        <p class="sensor-note">시작 후 3초 준비 → 10초 정면·정지 교정 → 추적. 손을 받쳐 교정하고, 추적 중에는 머리와 함께 움직이며 같은 방향을 유지해 주세요. 기본 센서 축은 +X 오른쪽 / +Y 정면 / +Z 위입니다. 중력은 수직을 맞추며 수평 정면 방향은 이 초기 배치를 따릅니다. 세션은 준비·교정 포함 최대 5분. 좌우 회전은 시간이 지나면 오차가 쌓일 수 있습니다. 메쉬는 설명용이며 실제 얼굴 복원이 아닙니다.</p>
-      </div>
-    </aside>
-    </div>
-    <footer><span id="mouse-hint">화면 클릭: 시점 조작 · Esc: 마우스 해제 · WASD: 이동</span><span>휠 확대·축소 · 터치 드래그 지원 / 가상 변위 0–30mm → 600–2150µs · SPZ 공간은 후속 연동</span></footer>
-  </main>
-
-  <dialog id="transport" aria-labelledby="transport-title">
-    <div class="dialog-head"><h2 id="transport-title">4채널 명령 · MQTT</h2><button type="button" id="close" aria-label="닫기">✕</button></div>
-    <dl class="topics"><dt>명령</dt><dd><code>ipc/cave/v1/command</code></dd><dt>응답</dt><dd><code>ipc/cave/v1/status</code></dd></dl>
-    <label for="broker">브로커 WebSocket 주소</label>
-    <form class="connection" id="connection"><input id="broker" type="text" inputmode="url" value="wss://gf9ca91f.ala.asia-southeast1.emqxsl.com:8084/mqtt" spellcheck="false"><button id="connect" type="submit">연결</button><button id="send" type="button" disabled>모의 JSON 전송</button></form>
-    <p id="mqtt-status" role="status">브로커 미연결</p>
-    <p id="ack-status" role="status">응답 대기</p>
-    <label for="payload">명령 미리보기</label>
-    <pre id="payload" tabindex="0"></pre>
-    <div class="buttons"><button id="mock" type="button">로컬 모의 응답</button><button id="download" type="button">JSON 다운로드</button></div>
-  </dialog>
+  </div>
+  <footer><span id="mouse-hint">화면 클릭 · 마우스 회전 / WASD 이동 / Esc 해제</span><details class="credits"><summary>모델 출처</summary><span><a href="https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf/LeePerrySmith">Lee Perry-Smith / Infinite-Realities</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY3.0</a> · 하단 절단·좌표 변환</span></details></footer>
+</main>
+<dialog id="transport" aria-labelledby="transport-title">
+  <div class="dialog-head"><h2 id="transport-title">명령 데이터</h2><button type="button" id="close" aria-label="닫기">✕</button></div>
+  <dl class="topics"><dt>명령</dt><dd><code>ipc/cave/v1/command</code></dd><dt>응답</dt><dd><code>ipc/cave/v1/status</code></dd></dl>
+  <label for="broker">브로커 WSS 주소</label><form class="connection" id="connection"><input id="broker" type="text" inputmode="url" value="wss://gf9ca91f.ala.asia-southeast1.emqxsl.com:8084/mqtt" spellcheck="false"><button id="connect" type="submit">연결</button><button id="send" type="button" disabled>모의 JSON 전송</button></form>
+  <p id="mqtt-status">브로커 미연결</p><p id="ack-status">응답 대기</p><pre id="payload" tabindex="0"></pre><div class="buttons"><button id="mock" type="button">로컬 모의 응답</button><button id="download" type="button">JSON 다운로드</button></div>
+</dialog>
 </body>
 </html>

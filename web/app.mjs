@@ -1,6 +1,6 @@
 import {
   canStand, clamp, coarseResolution, commandTopic, fineResolution, makeCommand, makeLayout, maxStroke, presets,
-  sampleLayout, selectScene,
+  sampleLayout, selectScene, movementOffset,
 } from './model.mjs';
 import { hardwareTopic, hardwareStatusTopic, hardwareStatusSchema, channelForTile, pulseForTarget, makeHardwareCommand } from './hardware.mjs';
 import { createRenderer } from './renderer.mjs';
@@ -11,7 +11,6 @@ import { BrowserBridge } from './browser-bridge.mjs';
 
 const byId = id => document.getElementById(id);
 const surfaces = [...document.querySelectorAll('[data-view]')];
-const presetButtons = [...document.querySelectorAll('[data-preset]')];
 const cameraButtons = [...document.querySelectorAll('[data-camera]')];
 const correctionButtons = [...document.querySelectorAll('[data-correction]')];
 const poseInputs = [...document.querySelectorAll('[data-position], [data-angle]')];
@@ -39,7 +38,6 @@ function initialState() {
 
 let state = initialState();
 let sensorUI;
-let archiveActive=false,archiveStarting=false,archiveTimer;
 let coarse;
 let fine;
 let render;
@@ -56,15 +54,12 @@ const cells = coarseLayout.map(tile => {
   if (tile.row === 1 && tile.column === 1) {
     const grid = document.createElement('div');
     grid.className = 'wall-grid';
-    const label = document.createElement('b');
-    label.textContent = tile.wall;
-    grid.append(label);
     byId('channel-grid').append(grid);
   }
   const cell = document.createElement('span');
   cell.className = 'channel';
   cell.style.gridRow = coarseResolution + 1 - tile.row;
-  cell.style.gridColumn = tile.column + 1;
+  cell.style.gridColumn = tile.column;
   byId('channel-grid').lastElementChild.append(cell);
   return cell;
 });
@@ -81,7 +76,7 @@ function updateTargets() {
   coarse.forEach((tile, index) => {
     const { id, targetMm } = tile;
     const value = targetMm.toFixed(1);
-    cells[index].textContent = `CH${channelForTile(tile)} · ${value}mm · ${pulseForTarget(targetMm)}µs`;
+    cells[index].replaceChildren(document.createTextNode(`${value} mm`),Object.assign(document.createElement('small'),{textContent:`${pulseForTarget(targetMm)} µs`}));
     cells[index].title = `${id} · ${value} mm → ${pulseForTarget(targetMm)}µs (명령값)`;
     cells[index].style.setProperty('--heat', `${100 * targetMm / maxStroke}%`);
   });
@@ -100,7 +95,6 @@ function move(dx, dz) {
   const nextZ = canStand(nextX, z + dz) ? z + dz : z;
   if (nextX === x && nextZ === z) return;
   state.avatar = [nextX, nextZ];
-  updateButtons(presetButtons, 'preset', '');
   updateTargets();
   requestRender();
 }
@@ -115,10 +109,8 @@ function draw(time) {
     const z = Math.sign(directions.reduce((sum, direction) => sum + direction[1], 0));
     const speed = 1.55 * dt / (Math.hypot(x, z) || 1);
     const controls = state.viewCameras[state.activeView];
-    if (document.pointerLockElement || state.camera === 'eye') {
-      const yaw = state.camera === 'eye' ? controls.look.yaw + state.headAngles.yaw : controls.orbit.yaw + Math.PI;
-      move((x*Math.cos(yaw)-z*Math.sin(yaw))*speed, (-x*Math.sin(yaw)-z*Math.cos(yaw))*speed);
-    } else move(x * speed, z * speed);
+    const yaw = state.camera === 'eye' ? controls.look.yaw + state.headAngles.yaw : controls.orbit.yaw + Math.PI;
+    const offset=movementOffset(x,z,yaw);move(offset[0]*speed,offset[1]*speed);
   } else {
     lastFrame = 0;
   }
@@ -131,21 +123,11 @@ function requestRender() {
   if (!frame) frame = requestAnimationFrame(draw);
 }
 
-for (const button of presetButtons) {
-  button.addEventListener('click', () => {
-    state.avatar = [...presets[button.dataset.preset]];
-    updateButtons(presetButtons, 'preset', button.dataset.preset);
-    updateTargets();
-  requestRender();
-  });
-}
-
 for (const button of document.querySelectorAll('[data-scene]')) button.addEventListener('click', () => {
+  if(button.disabled)return;
   state.scene = button.dataset.scene; selectScene(state.scene);
-  state.avatar = state.scene === 'cubes' ? [0,0] : [...presets.cylinder];
-  for(const preset of presetButtons)preset.disabled=state.scene!=='original';
+  state.avatar = [...presets.cylinder];
   updateButtons([...document.querySelectorAll('[data-scene]')], 'scene', state.scene);
-  updateButtons(presetButtons, 'preset', state.scene === 'cubes' ? '' : 'cylinder');
   updateTargets(); requestRender();
 });
 
@@ -159,9 +141,6 @@ for (const button of cameraButtons) {
 
 function updateCameraControls() {
   updateButtons(cameraButtons, 'camera', state.camera);
-  byId('pose-hint').textContent = state.camera === 'eye'
-    ? '눈 위치를 옮긴 상태에서 보정을 껐다 켜고, 왼쪽 위의 가상 공간과 패널에서 보이는 도형을 비교하세요.'
-    : '관찰 카메라를 고정한 채 눈 위치를 옮기고 보정을 껐다 켜면 패널에 그려진 이미지의 이동을 비교할 수 있습니다.';
 }
 
 for (const button of correctionButtons) {
@@ -195,16 +174,15 @@ for (const slider of poseInputs) {
 
 byId('reset').addEventListener('click', () => {
   byId('sensor-manual').click();
+  document.querySelector('[data-face-view="front"]').click();
   state = initialState();
   selectScene('original');
-  for(const preset of presetButtons)preset.disabled=false;
   document.exitPointerLock?.();
   updateButtons([...document.querySelectorAll('[data-scene]')], 'scene', 'original');
   for (const slider of poseInputs) {
     slider.value = 0;
     updatePoseInput(slider);
   }
-  updateButtons(presetButtons, 'preset', 'cylinder');
   updateCameraControls();
   updateButtons(correctionButtons, 'correction', 'on');
   updateTargets();
@@ -231,7 +209,9 @@ window.addEventListener('blur', () => {
 for (const button of document.querySelectorAll('[data-move]')) {
   button.addEventListener('click', () => {
     const [x, z] = button.dataset.move.split(',').map(Number);
-    move(x * 0.16, z * 0.16);
+    const camera=state.viewCameras.world;
+    const yaw=state.camera==='eye'?camera.look.yaw+state.headAngles.yaw:camera.orbit.yaw+Math.PI;
+    const offset=movementOffset(x,z,yaw);move(offset[0]*.16,offset[1]*.16);
   });
 }
 
@@ -249,7 +229,7 @@ document.addEventListener('mousemove',event => {
 document.addEventListener('pointerlockchange',() => {
   keys.clear();lastFrame=0;
   for(const surface of surfaces)surface.classList.toggle('pointer-locked',surface===document.pointerLockElement);
-  byId('mouse-hint').textContent=document.pointerLockElement?'마우스로 시점 회전 · WASD 이동 · Esc로 마우스 해제':'화면 클릭: 시점 조작 · Esc: 마우스 해제 · WASD: 이동';
+  byId('mouse-hint').textContent=document.pointerLockElement?'WASD 이동 / 마우스 회전 / Esc 해제':'화면 클릭 · 마우스 회전 / WASD 이동 / Esc 해제';
 });
 document.addEventListener('pointerlockerror',()=>{byId('mouse-hint').textContent='마우스 잠금이 허용되지 않았습니다. 화면을 다시 클릭하거나 터치로 드래그하세요.';});
 for (const surface of surfaces) {
@@ -305,7 +285,6 @@ function stopHardware(reason='실물 출력 정지') {
   byId('hardware-status').textContent=reason;
 }
 function receiveHardware(payload) {
-  if(archiveActive)return;
   let p;try{p=JSON.parse(payload);}catch{return;}
   if(p?.schema!==hardwareStatusSchema||typeof p.deviceSession!=='string'||!p.deviceSession||p.deviceSession.length>96
     ||!Number.isInteger(p.sequence)||p.sequence<0||!Array.isArray(p.channelsUs)||p.channelsUs.length!==4
@@ -319,7 +298,7 @@ function receiveHardware(payload) {
   hardwareLastSequence=p.sequence;hardwareState=p;hardwareReceivedAt=performance.now();
   if(hardwareRequested&&p.armed===false&&p.armId===hardwareArmId)stopHardware('보드가 실물 출력을 중단했습니다 · '+(p.reason??''));
   const ready=p.state==='tracking'&&p.pcaOk===true;
-  byId('hardware-arm').disabled=archiveActive||!ready||!connection?.connected;
+  byId('hardware-arm').disabled=!ready||!connection?.connected;
   byId('hardware-arm').textContent=hardwareRequested?'실물 출력 중':'실물 출력 켜기';
   byId('hardware-status').textContent=`${p.armed?'출력 중':'출력 OFF'} · ${p.state} · 남은 ${Math.max(0,Math.ceil((300000-p.elapsedMs)/1000))}초`;
   byId('hardware-actual').textContent=p.channelsUs.map((us,ch)=>`CH${ch}: ${us==null?'OFF':us+'µs'}`).join(' / ');
@@ -329,7 +308,6 @@ function receiveHardware(payload) {
   }
 }
 byId('hardware-arm').addEventListener('click',()=>{
-  if(archiveActive)return;
   if(hardwareRequested){stopHardware();return;}
   if(!hardwareState||hardwareState.state!=='tracking'||performance.now()-hardwareReceivedAt>2000||!connection?.connected)return;
   hardwareArmId=crypto.randomUUID?.()??String(Date.now());hardwareRequested=true;
@@ -397,7 +375,7 @@ byId('download').addEventListener('click', () => {
 function showConnection(message, ready = false) {
   mqttReady=ready;
   byId('mqtt-status').textContent = message;
-  byId('live-badge').textContent = archiveActive?'시뮬레이션 · 실물 미출력':ready ? 'MQTT 연결' : '장치 미연결';
+  byId('live-badge').textContent = ready ? 'MQTT 연결' : '실물 미연결';
   if(!ready){
     stopHardware('MQTT 연결 종료 · 출력 중단');byId('hardware-arm').disabled=true;
     if(browserBridge?.busy)void browserBridge.stop('MQTT 연결 종료');
@@ -405,7 +383,7 @@ function showConnection(message, ready = false) {
   byId('send').disabled = !ready;
   byId('sensor-broker-status').textContent = message;
   byId('sensor-broker-connect').textContent=ready?'1. MQTT 연결 해제':'1. MQTT 연결';
-  byId('browser-usb-start').disabled=archiveActive||!ready||!!browserBridge?.busy;
+  byId('browser-usb-start').disabled=!ready||!!browserBridge?.busy;
 }
 
 byId('connection').addEventListener('submit', async event => {
@@ -474,7 +452,6 @@ sensorUI = createSensorUI((angles, position) => {
   }
   requestRender();
 }, source => {
-  if(archiveActive&&source!=='demo')leaveArchiveUI('시뮬레이션 종료 · 입력 방식 변경');
   for(const slider of poseInputs.filter(x=>x.dataset.angle))slider.disabled=source!=='manual';
   if(source==='manual')for(const slider of poseInputs.filter(x=>x.dataset.angle)){
     const degrees=state.headAngles[slider.dataset.angle]*180/Math.PI;
@@ -484,17 +461,16 @@ sensorUI = createSensorUI((angles, position) => {
   requestRender();
 });
 byId('sensor-broker-connect').addEventListener('click', async () => {
-  if(archiveActive)await stopArchive();
   byId('broker').value=byId('sensor-broker').value.trim();
   byId('connection').requestSubmit();
 });
 function updateBridgeControls(message) {
   const busy=!!browserBridge?.busy;
-  byId('browser-usb-start').disabled=archiveActive||!mqttReady||busy;
+  byId('browser-usb-start').disabled=!mqttReady||busy;
   byId('browser-usb-stop').disabled=!busy;
   byId('browser-bridge-status').textContent=message;
   byId('browser-log').disabled=!browserBridge?.serialLog.length;
-  for(const id of ['sensor-usb','sensor-demo','sensor-manual','sensor-mqtt'])byId(id).disabled=busy;
+  for(const id of ['sensor-usb','sensor-manual','sensor-mqtt'])byId(id).disabled=busy;
 }
 browserBridge=new BrowserBridge({
   uiReady:()=>mqttReady&&!!connection?.connected,
@@ -505,7 +481,7 @@ browserBridge=new BrowserBridge({
   },
   beforeRun:()=>sensorUI.useMqtt(),
   onState:({message})=>updateBridgeControls(message),
-  onTime:seconds=>{byId('browser-remaining').textContent=seconds+'초';byId('browser-log').disabled=!browserBridge.serialLog.length;},
+  onTime:seconds=>{byId('sensor-remaining').textContent=seconds+'초';byId('browser-log').disabled=!browserBridge.serialLog.length;},
   onStopping:reason=>{stopHardware(reason);byId('hardware-arm').disabled=true;},
   onStopped:reason=>{void sensorUI.stop(reason,false);byId('hardware-arm').disabled=true;},
   onSettled:()=>updateBridgeControls(byId('browser-bridge-status').textContent),
@@ -517,44 +493,11 @@ byId('browser-usb-start').addEventListener('click',()=>{
   void browserBridge.startFromUserGesture(connectionSettings);
 });
 byId('browser-usb-stop').addEventListener('click',()=>void browserBridge.stop('사용자 전체 정지'));
-byId('sensor-stop').addEventListener('click',()=>{if(browserBridge.busy)void browserBridge.stop('사용자 전체 정지');if(archiveActive)void stopArchive();});
+byId('sensor-stop').addEventListener('click',()=>{if(browserBridge.busy)void browserBridge.stop('사용자 전체 정지');});
 byId('browser-log').addEventListener('click',()=>{
   const url=URL.createObjectURL(new Blob([browserBridge.exportLog()],{type:'application/x-ndjson'}));
   const a=document.createElement('a');a.href=url;a.download='cave-browser-usb.ndjson';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
-function leaveArchiveUI(message) {
-  archiveActive=false;clearTimeout(archiveTimer);archiveTimer=null;
-  byId('archive-start').disabled=false;byId('archive-stop').disabled=true;
-  byId('archive-status').textContent=message;
-  byId('hardware-arm').disabled=true;
-  byId('browser-usb-start').disabled=!mqttReady||browserBridge.busy;
-}
-async function stopArchive(message='시뮬레이션 정지 · 마지막 화면 유지') {
-  leaveArchiveUI(message);await sensorUI.stop(message,false);
-  byId('live-badge').textContent='시뮬레이션 종료 · 실물 미출력';
-}
-byId('archive-start').addEventListener('click',async()=>{
-  if(archiveActive||archiveStarting)return;
-  archiveStarting=true;byId('archive-start').disabled=true;
-  try{
-    stopHardware('보드 없는 시뮬레이션 시작');await browserBridge.stop('시뮬레이션으로 전환');
-    const previous=connection;connection=undefined;connectionSettings=undefined;previous?.end(true);
-    showConnection('시뮬레이션 · MQTT 연결 불필요');byId('connect').textContent='연결';
-    hardwareState=undefined;hardwareLastSequence=-1;hardwareReceivedAt=0;
-    archiveActive=true;
-    document.querySelector('[data-scene="cubes"]').click();
-    await sensorUI.useDemo({skipCalibration:true});
-    byId('archive-start').disabled=true;byId('archive-stop').disabled=false;
-    byId('archive-status').textContent='시뮬레이션 · WASD로 이동 / 눈 시점으로 회전 확인 · 최대5분';
-    byId('live-badge').textContent='시뮬레이션 · 실물 미출력';
-    byId('hardware-status').textContent='가상 목표만 계산 · USB·MQTT·모터 명령 없음';
-    byId('hardware-actual').textContent='실물 위치·출력 피드백 없음';
-    byId('hardware-arm').disabled=true;byId('browser-usb-start').disabled=true;
-    archiveTimer=setTimeout(()=>void stopArchive('시뮬레이션 5분 제한 도달'),300000);
-  }finally{archiveStarting=false;}
-});
-byId('archive-stop').addEventListener('click',()=>void stopArchive());
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&archiveActive)void stopArchive('페이지 숨김 · 시뮬레이션 정지');});
 function initRenderer() {
   try {
     render = createRenderer(canvas, surfaces);
@@ -579,10 +522,10 @@ function fitWorkspace(){
   if(innerWidth<1280)return;
   const work=document.querySelector('.workspace'),footer=document.querySelector('footer');
   const top=work.getBoundingClientRect().top+scrollY;
-  const height=Math.floor(Math.max(380,innerHeight-top-footer.getBoundingClientRect().height-26));
+  const height=Math.floor(Math.max(680,innerHeight-top-footer.getBoundingClientRect().height-26));
   const value=height+'px';if(work.style.getPropertyValue('--workspace-height')!==value)work.style.setProperty('--workspace-height',value);
 }
-new ResizeObserver(fitWorkspace).observe(document.querySelector('.pose-panel'));
+new ResizeObserver(fitWorkspace).observe(document.querySelector('.browser-setup'));
 window.addEventListener('resize',fitWorkspace);
 fitWorkspace();
 window.addEventListener('resize', requestRender);

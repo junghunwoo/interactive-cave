@@ -80,7 +80,7 @@ export function createFaceRenderer(canvas) {
   }
   tube([[-.07,.23,-1.23],[-.04,.29,-1.26],[0,.31,-1.27],[.04,.29,-1.26],[.07,.23,-1.23]],.013);
   const glasses=geometry(gp,gn,gi);
-  let view='iso',showWire=true;
+  let view='front',showWire=true;
   function drawPart(part,mode,color,alpha=1,unlit=false){
     gl.bindVertexArray(part.vao);gl.uniform3fv(matLoc,color);gl.uniform1f(alphaLoc,alpha);gl.uniform1i(unlitLoc,unlit?1:0);
     gl.drawElements(mode,part.count,gl.UNSIGNED_SHORT,0);
@@ -90,7 +90,7 @@ export function createFaceRenderer(canvas) {
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     gl.viewport(0,0,w,h);gl.clearColor(.925,.94,.94,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(program);
-    gl.uniform4fv(qLoc,q);gl.uniform1f(aLoc,w/h);gl.uniform2f(camLoc,view==='front'?0:view==='side'?-Math.PI/2:.55,view==='iso'?-.04:0);
+    gl.uniform4fv(qLoc,q);gl.uniform1f(aLoc,w/h);gl.uniform2f(camLoc,view==='front'?0:.55,view==='iso'?-.04:0);
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);drawPart(head,gl.TRIANGLES,[.88,.90,.90]);gl.disable(gl.POLYGON_OFFSET_FILL);
     if(showWire){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);drawPart(wire,gl.LINES,[.18,.25,.26],.24,true);gl.depthMask(true);gl.disable(gl.BLEND);}
     drawPart(glasses,gl.TRIANGLES,[.13,.25,.24]);

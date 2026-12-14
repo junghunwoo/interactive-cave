@@ -1,4 +1,4 @@
-import { PoseReceiver, DisplayPose, anglesFromQuaternion, inverseQuaternion, multiplyQuaternion, quaternionFromAngles, poseSchema, sessionLimitMs } from './pose.mjs';
+import { PoseReceiver, DisplayPose, anglesFromQuaternion, inverseQuaternion, multiplyQuaternion, quaternionFromAngles, sessionLimitMs } from './pose.mjs';
 import { createFaceRenderer } from './face.mjs';
 
 export function createSensorUI(onPose,onMode) {
@@ -6,7 +6,7 @@ export function createSensorUI(onPose,onMode) {
   const receiver=new PoseReceiver(),displayPose=new DisplayPose();let face;
   try{face=createFaceRenderer(el('face-renderer'));}catch(e){el('sensor-status').textContent=e.message;}
   let mode='manual',active=false,started=0,lastQ=[0,0,0,1],reference=[0,0,0,1],display=[0,0,0,1];
-  let port,reader,writer,serialTask,demoTimer,timer,timerToken=0,buffer='',overlong=false,invalid=0;
+  let port,reader,writer,serialTask,timer,timerToken=0,buffer='',overlong=false,invalid=0;
   let log=[],logSize=0,lastStartSent=0,lastUsbPing=0;
   let poseFrame,latestPosition=null;
   const format=v=>(v*180/Math.PI).toFixed(1)+'°';
@@ -29,7 +29,7 @@ export function createSensorUI(onPose,onMode) {
     applyDisplay(q);
     if(displayPose.moving()&&poseFrame==null)poseFrame=requestAnimationFrame(animatePose);
   }
-  function setMode(next){mode=next;el('sensor-source').textContent=({manual:'수동 입력',demo:'모의 센서',usb:'USB 센서',mqtt:'EMQX 센서'})[mode];
+  function setMode(next){mode=next;el('sensor-source').textContent=({manual:'수동 입력',usb:'USB 센서',mqtt:'EMQX 센서'})[mode];
     for(const b of document.querySelectorAll('[data-input-mode]'))b.setAttribute('aria-pressed',String(b.dataset.inputMode===next));onMode(mode);
   }
   function begin(next){receiver.reset();displayPose.reset();latestPosition=null;reference=[0,0,0,1];lastQ=[0,0,0,1];invalid=0;log=[];logSize=0;lastStartSent=0;lastUsbPing=0;el('sensor-log').disabled=true;el('pose-invalid').textContent='0';started=clock();active=true;setMode(next);el('sensor-stop').disabled=false;el('pose-calibration').textContent='대기';}
@@ -41,11 +41,11 @@ export function createSensorUI(onPose,onMode) {
     const p=port;port=undefined;if(p){try{await p.close();}catch{}}
   }
   async function stop(reason='사용자 정지',sendStop=true){
-    timerToken++;active=false;clearInterval(demoTimer);demoTimer=undefined;cancelPoseFrame();
+    timerToken++;active=false;cancelPoseFrame();
     if(sendStop){try{await command('STOP');}catch{}}
     await closeSerial();
-    status(reason+' · 마지막 자세 고정');el('sensor-stop').disabled=true;el('sensor-age').textContent='종료';
-    el('sensor-usb').disabled=false;el('sensor-mqtt').disabled=false;el('sensor-demo').disabled=false;
+    setMode('manual');status(reason);el('sensor-stop').disabled=true;el('sensor-age').textContent=receiver.receivedAt==null?'—':'종료';
+    el('sensor-usb').disabled=false;el('sensor-mqtt').disabled=false;
   }
   function receive(payload,source){
     if(!active||source!==mode||clock()-started>=sessionLimitMs)return false;
@@ -65,7 +65,7 @@ export function createSensorUI(onPose,onMode) {
     if(p.state==='calibrating'){status(p.calibration?.phase==='preparing'?'준비 중 · 센서를 잡고 정면으로 정렬해 주세요. 이어서 10초간 정지합니다.':'기준 자세 교정 중 · 정면을 보고 가만히 있어 주세요');return true;}
     lastQ=p.orientation.quaternion;
     latestPosition=p.position;updateDisplay();
-    status((mode==='demo'?'모의 데이터':'실제 센서 데이터')+(p.position?' · 회전 추정 / 웹캠 위치 입력':' · 회전 추정 / XYZ 미측정')+(p.quality?.gravityCorrection===false?' · 가속 중: 중력 보정 제외':''));
+    status(p.quality?.gravityCorrection===false?'추적 중 · 가속 감지':'추적 중');
     return true;
   }
   async function readSerial(p){
@@ -108,17 +108,7 @@ export function createSensorUI(onPose,onMode) {
     await stop('입력 전환');begin('mqtt');status('EMQX 자세 수신 대기 · 아래 연결 설정에서 브로커에 연결하세요.');
   }
   el('sensor-mqtt').addEventListener('click',()=>void useMqtt());
-  async function useDemo({skipCalibration=false}={}){
-    await stop('입력 전환');begin('demo');let sequence=0;const session=crypto.randomUUID?.()??String(Date.now());
-    demoTimer=setInterval(()=>{
-      const t=clock()-started+(skipCalibration?13000:0),calElapsed=Math.max(0,t-3000),tracking=calElapsed>=10000;
-      receive({schema:poseSchema,deviceId:'browser-demo',session,sequence:sequence++,sampleMs:Math.round(t),elapsedMs:Math.round(t),state:tracking?'tracking':'calibrating',
-        orientation:tracking?{quaternion:quaternionFromAngles({yaw:.6*Math.sin((t-13000)/2200),pitch:.25*Math.sin((t-13000)/1600),roll:.18*Math.sin((t-13000)/1900)})}:null,
-        position:null,calibration:{phase:t<3000?'preparing':tracking?'complete':'collecting',remainingMs:t<3000?3000-t:Math.max(0,10000-calElapsed),progress:Math.min(1,calElapsed/10000)}},'demo');
-    },50);
-  }
-  el('sensor-demo').addEventListener('click',()=>void useDemo());
-  el('sensor-manual').addEventListener('click',async()=>{await stop('수동 입력');setMode('manual');status('수동 슬라이더 · 실제 센서 미연결');el('pose-xyz').textContent='미측정 · 위치 입력 유지';});
+  el('sensor-manual').addEventListener('click',async()=>{await stop('수동 체험');el('pose-xyz').textContent='미측정';});
   el('sensor-stop').addEventListener('click',()=>void stop());
   el('sensor-log').addEventListener('click',()=>{
     const url=URL.createObjectURL(new Blob(log,{type:'application/x-ndjson'})),a=document.createElement('a');a.href=url;a.download='cave-pose-'+mode+'.ndjson';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -151,5 +141,5 @@ export function createSensorUI(onPose,onMode) {
   window.addEventListener('pagehide',()=>{clearInterval(timer);void stop('페이지 종료');});
   draw(display);
   return {receiveMqtt:payload=>receive(payload,'mqtt'),renderManual:angles=>{if(mode==='manual')draw(quaternionFromAngles(angles));},stop,
-    useMqtt,useDemo,getMode:()=>mode};
+    useMqtt,getMode:()=>mode};
 }

@@ -17,6 +17,7 @@ for (const name of names) {
 }
 const css = await read('style.css');
 const html = (await read('index.html'))
+  .replace('href="../demo.html"','href="./demo.html"')
   .replace('<link rel="stylesheet" href="./style.css">', () => `<style>\n${css}\n</style>`)
   .replace('<script type="module" src="./app.mjs"></script>', () => `<script type="module">\n${modules.join('\n')}\n</script>`);
 const output = new URL('../index.html', import.meta.url);

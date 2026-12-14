@@ -8,20 +8,26 @@ export const maxStroke = 30;
 const referenceEye = [0, 1.56, 0.32];
 export const coarseResolution = 2;
 export const fineResolution = 30;
-const originalShapes = [
+const baseShapes = [
   { kind: 0, center: [-0.72, -0.73], half: [0.49, 0.49], height: 1.42, color: [0.74, 0.51, 0.34] },
   { kind: 1, center: [1.18, -0.52], half: [0.67, 0.67], height: 1.85, color: [0.42, 0.73, 0.63] },
   { kind: 2, center: [-0.76, 1.78], half: [0.52, 0.75], height: 1.58, color: [0.57, 0.59, 0.83] },
 ];
 const cubeShapes = [-0.48, 0.48].flatMap((x,column) => [0.44, 1.64].map((baseY,row) => ({
-  kind: 0, center: [x, -1.02 - 0.12 * ((column + row) % 2)], half: [0.28, 0.28],
+  kind: 0, center: [x + 3.15, -2.25 - 0.12 * ((column + row) % 2)], half: [0.28, 0.28],
   height: 0.56, baseY, color: row ? [0.52,0.70,0.86] : [0.82,0.61,0.38],
 })));
+const originalShapes = [...baseShapes,...cubeShapes,
+  { kind:0, center:[-2.75,-1.35],half:[.055,.65],height:1.9,color:[.68,.78,.81] },
+  { kind:0, center:[-3.25,-3.05],half:[.64,.38],height:.07,baseY:1.05,color:[.84,.65,.43] },
+  { kind:3, center:[-3.0,1.45],half:[.65,.65],height:1.55,color:[.79,.48,.42] },
+  { kind:4, center:[3.2,2.0],half:[.62,.62],height:1.8,color:[.47,.67,.81] },
+];
 export const shapes = originalShapes.slice();
 export function selectScene(name) {
-  if (!['original','cubes'].includes(name)) throw new Error('알 수 없는 장면');
+  if (name !== 'original') throw new Error('디지털 트윈은 SPZ 연동 후 사용할 수 있습니다.');
   // Keep the exported array stable for both ESM and the standalone bundle.
-  shapes.splice(0, shapes.length, ...(name === 'cubes' ? cubeShapes : originalShapes));
+  shapes.splice(0, shapes.length, ...originalShapes);
   return shapes;
 }
 export const presets = {
@@ -31,6 +37,15 @@ export const presets = {
 };
 
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+export function movementOffset(strafe, longitudinal, heading) {
+  return [-strafe*Math.cos(heading)-longitudinal*Math.sin(heading),strafe*Math.sin(heading)-longitudinal*Math.cos(heading)];
+}
+
+export function playerHeading(state) {
+  const camera=state.viewCameras.world;
+  return state.camera==='eye'?camera.look.yaw+state.headAngles.yaw:camera.orbit.yaw+Math.PI;
+}
 
 export function getEyePositions(avatar, pose, correction) {
   const viewer = referenceEye.map((coordinate, index) => coordinate + pose[index]);
@@ -87,15 +102,34 @@ function hitShape(origin, direction, shape) {
     else if (rate < -1e-8) entry = Math.max(entry, -offset / rate);
     else if (offset > 0) return Infinity;
   }
+  if (shape.kind >= 3) {
+    const sides=shape.kind===3?3:6;
+    for(let i=0;i<sides;i++) {
+      const angle=(i+.5)*2*Math.PI/sides,c=Math.cos(angle),s=Math.sin(angle);
+      const offset=(origin[0]-x)/halfX*c+(origin[2]-z)/halfZ*s-Math.cos(Math.PI/sides);
+      const rate=direction[0]/halfX*c+direction[2]/halfZ*s;
+      if(rate>1e-8)exit=Math.min(exit,-offset/rate);
+      else if(rate< -1e-8)entry=Math.max(entry,-offset/rate);
+      else if(offset>0)return Infinity;
+    }
+  }
   return entry <= exit ? entry : Infinity;
 }
 
 export function canStand(x, z) {
-  if (Math.abs(x) > 3.7 || Math.abs(z) > 3.7) return false;
+  if(!Number.isFinite(x)||!Number.isFinite(z))return false;
   const clearance = 0.20;
   return shapes.every(shape => {
+    if((shape.baseY??0)>1.6)return true;
     const dx = Math.abs(x - shape.center[0]);
     const dz = Math.abs(z - shape.center[1]);
+    if(shape.kind>=3){
+      const sides=shape.kind===3?3:6;
+      return Array.from({length:sides},(_,i)=>{
+        const angle=(i+.5)*2*Math.PI/sides;
+        return (x-shape.center[0])*Math.cos(angle)+(z-shape.center[1])*Math.sin(angle)>=shape.half[0]*Math.cos(Math.PI/sides)+clearance;
+      }).some(Boolean);
+    }
     return shape.kind === 1
       ? Math.hypot(dx, dz) >= shape.half[0] + clearance
       : dx >= shape.half[0] + clearance || dz >= shape.half[1] + clearance;

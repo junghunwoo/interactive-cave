@@ -4,167 +4,127 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101416">
-  <meta name="cave-build" content="20261214-submission-v3">
+  <meta name="cave-build" content="20261215-workspace-v4">
   <title>Interactive CAVE</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
 </head>
 <body>
-  <main>
-    <header class="masthead">
-      <div>
-        <h1>Interactive <span>CAVE</span></h1>
-        <p>가상 표면을 움직이는 벽으로</p>
-      </div>
-      <div class="session"><span class="dot"></span> 센서 연결 시험 <span class="muted">/</span> 5분 제한</div>
-    </header>
+<main>
+  <header class="masthead">
+    <div><h1>Interactive <span>CAVE</span></h1><p>가상 표면을 움직이는 벽으로</p></div>
+    <a class="quiet-link" href="../demo.html">실물 시연 ↗</a>
+  </header>
 
-    <section class="toolbar" aria-label="시연 제어">
-      <div class="control archive-control"><div class="buttons"><button id="archive-start" type="button">보드 없이 시뮬레이션</button><button id="archive-stop" type="button" disabled>시뮬레이션 정지</button></div><span id="archive-status">USB·브로커 없이 체험</span></div>
-      <div class="control">
-        <span class="control-label">장면</span>
-        <div class="buttons" aria-label="공간 선택"><button type="button" data-scene="original" aria-pressed="true">기존 맵</button><button type="button" data-scene="cubes" aria-pressed="false">패널 큐브</button></div>
-        <div class="buttons" aria-label="아바타 시작 위치">
-          <button type="button" data-preset="box" aria-pressed="false">블록</button>
-          <button type="button" data-preset="cylinder" aria-pressed="true">원기둥</button>
-          <button type="button" data-preset="ramp" aria-pressed="false">경사면</button>
-        </div>
-      </div>
-      <div class="control">
-        <div class="buttons" aria-label="카메라 시점">
-          <button type="button" data-camera="overview" aria-pressed="true">3인칭</button>
-          <button type="button" data-camera="eye" aria-pressed="false">눈 시점</button>
-        </div>
-        <button id="reset" class="icon-button" type="button" aria-label="시연 초기화" title="시연 초기화">↺</button>
-      </div>
-    </section>
+  <section class="toolbar" aria-label="공간과 시점">
+    <div class="control"><span class="control-label">장면</span><div class="buttons" aria-label="공간 선택">
+      <button type="button" data-scene="original" aria-pressed="true">기존 맵</button>
+      <button type="button" data-scene="digital-twin" aria-pressed="false" disabled title="사색의 광장 SPZ 연동은 다음 작업에서 추가합니다">디지털 트윈</button>
+    </div></div>
+    <div class="control"><div class="buttons" aria-label="카메라 시점">
+      <button type="button" data-camera="overview" aria-pressed="true">3인칭</button>
+      <button type="button" data-camera="eye" aria-pressed="false">눈 시점</button>
+    </div><button id="reset" class="icon-button" type="button" aria-label="시연 초기화" title="초기화">↺</button></div>
+  </section>
 
-    <section class="pose-panel" aria-labelledby="pose-title">
-      <div class="pose-head">
-        <h2 id="pose-title">안경 위치 · 자세 <small id="pose-direction-version">상하·기울기 반전 적용</small></h2>
-        <div class="buttons" aria-label="패널 위치 보정">
-          <button type="button" data-correction="on" aria-pressed="true">보정 켬</button>
-          <button type="button" data-correction="off" aria-pressed="false">보정 끔</button>
-        </div>
-      </div>
-      <div class="pose-controls">
-        <div class="pose-group" role="group" aria-label="눈 위치">
-          <label><span>좌우 <output for="eye-x">0 cm</output></span><input id="eye-x" type="range" min="-50" max="50" value="0" data-position="0"></label>
-          <label><span>높이 <output for="eye-y">0 cm</output></span><input id="eye-y" type="range" min="-45" max="45" value="0" data-position="1"></label>
-          <label><span>앞뒤 <output for="eye-z">0 cm</output></span><input id="eye-z" type="range" min="-45" max="45" value="0" data-position="2"></label>
-        </div>
-        <div class="pose-group" role="group" aria-label="안경 방향">
-          <label><span>좌우 회전 <output for="head-yaw">0°</output></span><input id="head-yaw" type="range" min="-50" max="50" value="0" data-angle="yaw"></label>
-          <label><span>상하 회전 <output for="head-pitch">0°</output></span><input id="head-pitch" type="range" min="-35" max="35" value="0" data-angle="pitch"></label>
-          <label><span>좌우 기울기 <output for="head-roll">0°</output></span><input id="head-roll" type="range" min="-45" max="45" value="0" data-angle="roll"></label>
-        </div>
-      </div>
-      <p id="pose-hint">관찰 카메라를 고정한 채 눈 위치를 옮기고 보정을 껐다 켜면 패널에 그려진 이미지의 이동을 비교할 수 있습니다.</p>
-    </section>
-
-    <section class="browser-setup" aria-labelledby="browser-setup-title">
-      <div class="browser-setup-head"><h2 id="browser-setup-title">실물 연결 <small>이 페이지에서 바로 실행</small></h2><span>남은 시간 <output id="browser-remaining">—</output></span></div>
-      <div class="browser-connect-row">
-        <label>MQTT 아이디<input id="mqtt-user" autocomplete="off" spellcheck="false"></label>
-        <label>MQTT 비밀번호<input id="mqtt-password" type="password" autocomplete="off"></label>
-        <button id="sensor-broker-connect" type="button">1. MQTT 연결</button>
-        <button id="browser-usb-start" type="button" disabled>2. ESP32 USB 연결·시작</button>
-        <button id="browser-usb-stop" type="button" disabled>전체 정지·USB 해제</button>
-        <button id="browser-log" type="button" disabled>연결 로그 저장</button>
-      </div>
-      <p id="sensor-broker-status" role="status">MQTT 미연결</p>
-      <p id="browser-bridge-status" role="status">MQTT 연결 → ESP32 USB 선택 → 3초 준비·10초 정지 → 우하단 실물 출력 켜기</p>
-      <p class="sensor-note">Chrome/Edge · PowerShell 필요 없음 · 다른 프로그램의 COM6 사용을 종료해 주세요. 최대 5분 후 자동 종료합니다. 이 탭을 숨기면 전체 정지합니다.</p>
-    </section>
-
-    <div id="error" class="error" role="alert" hidden></div>
-    <noscript><p class="error">시연을 열려면 JavaScript를 활성화해 주세요.</p></noscript>
-    <div class="workspace">
-    <section id="views" class="views" aria-label="동기화된 3D 화면">
-      <canvas id="renderer" aria-hidden="true"></canvas>
-      <article class="view">
-        <header><h2>가상 공간</h2><span class="tag">테스트 장면</span></header>
-        <div class="surface" data-view="world" aria-label="아바타, 테스트 도형, 주변 표면 샘플링 영역">
-          <span class="view-label">WASD · 방향키로 이동</span>
-          <output id="avatar-pos" class="position"></output>
-          <div class="move" aria-label="아바타 이동">
-            <button type="button" data-move="0,-1" aria-label="앞으로">↑</button>
-            <button type="button" data-move="-1,0" aria-label="왼쪽">←</button>
-            <button type="button" data-move="0,1" aria-label="뒤로">↓</button>
-            <button type="button" data-move="1,0" aria-label="오른쪽">→</button>
+  <section class="browser-setup" aria-labelledby="browser-setup-title">
+    <div class="section-head"><h2 id="browser-setup-title">실물 연결</h2><span id="live-badge" class="tag">실물 미연결</span></div>
+    <div class="browser-connect-row">
+      <label>MQTT 아이디<input id="mqtt-user" autocomplete="off" spellcheck="false"></label>
+      <label>MQTT 비밀번호<input id="mqtt-password" type="password" autocomplete="off"></label>
+      <button id="sensor-broker-connect" type="button">1. MQTT 연결</button>
+      <button id="browser-usb-start" type="button" disabled>2. ESP32 USB 연결·시작</button>
+      <button id="browser-usb-stop" type="button" disabled>전체 정지·USB 해제</button>
+    </div>
+    <div class="connection-status" aria-live="polite">
+      <p id="sensor-broker-status">MQTT 미연결</p><p id="browser-bridge-status">USB 미연결</p><p id="sensor-status">수동 체험</p><p id="hardware-status">출력 OFF</p>
+    </div>
+    <dl class="sensor-details">
+      <div><dt>교정</dt><dd id="pose-calibration">—</dd></div>
+      <div><dt>최근 수신</dt><dd id="sensor-age">—</dd></div>
+      <div><dt>남은 시간</dt><dd id="sensor-remaining">—</dd></div>
+      <div><dt>장치</dt><dd id="pose-device">미연결</dd></div>
+      <div><dt>제외 메시지</dt><dd id="pose-invalid">0</dd></div>
+    </dl>
+    <div class="connection-disclosures">
+      <details class="settings"><summary>연결 설정</summary>
+        <div class="settings-body">
+          <label>WSS 주소<input id="sensor-broker" value="wss://gf9ca91f.ala.asia-southeast1.emqxsl.com:8084/mqtt" spellcheck="false"></label>
+          <label>자세 토픽<input id="sensor-topic" value="ipc/cave/v1/pose" spellcheck="false"></label>
+          <div class="buttons source-buttons">
+            <button id="sensor-manual" type="button" data-input-mode="manual" aria-pressed="true">수동</button>
+            <button id="sensor-usb" type="button" data-input-mode="usb" aria-pressed="false">USB 센서만</button>
+            <button id="sensor-mqtt" type="button" data-input-mode="mqtt" aria-pressed="false">EMQX 수신</button>
+            <button id="sensor-stop" type="button" disabled>센서 정지</button>
           </div>
+          <p>일반 실물 연동은 상단의 MQTT 연결 → ESP32 USB 연결·시작을 사용하세요. 위 입력 방식은 별도 센서 연결을 위한 옵션입니다.</p>
         </div>
-      </article>
-      <article class="view">
-        <header><h2>미니어처 CAVE <small>2×2 · A면</small></h2><span class="tag accent">투영 · 이상 동작</span></header>
-        <div class="surface" data-view="coarse" aria-label="A면 4개 패널과 시점 보정 영상">
-          <span class="view-label">한 면 · 4패널</span>
+      </details>
+      <details class="settings"><summary>센서 원시값 · 로그</summary>
+        <div class="settings-body"><pre id="pose-raw">센서 수신 대기</pre>
+          <div class="buttons"><button id="browser-log" type="button" disabled>연결 로그 저장</button><button id="sensor-log" type="button" disabled>센서 로그 저장</button><button id="inspect" type="button" aria-haspopup="dialog">명령 데이터</button></div>
+          <p id="hardware-actual">PCA 미연결</p><p>눈 XYZ <span id="pose-xyz">미측정</span></p>
+          <p>표시 PWM은 보드에 적용한 명령값이며 실제 위치 측정값은 아닙니다. 로그는 최대8백만 문자·6500개를 보관하며 인증 정보는 저장하지 않습니다.</p>
         </div>
-      </article>
-      <article class="view">
-        <header><h2>고해상도 CAVE <small>30×30</small></h2><span class="tag accent">투영 · 이상 동작</span></header>
-        <div class="surface" data-view="fine" aria-label="같은 크기 L자 1800개 패널과 시점 보정 영상">
-          <span class="view-label">두 벽 · 1,800패널</span>
+      </details>
+      <details class="settings"><summary>연결 도움말</summary>
+        <div class="settings-body"><p>Chrome/Edge에서 다른 프로그램의 USB 포트 사용을 종료한 뒤 연결하세요. 3초 준비·10초 정지 교정 후 tracking을 확인하고 서보 외부5V를 켠 다음 실물 출력을 켭니다.</p>
+          <p>실물 세션은 최대5분이며 USB·MQTT 단절이나 탭 숨김 시 정지합니다. 자동으로 다시 시작하지 않습니다.</p>
+          <p>센서는 +X 오른쪽 / +Y 정면 / +Z 위를 기준으로 정렬합니다. 중력으로 수직을 맞추며 yaw는 시간이 지나면 오차가 쌓일 수 있습니다. 눈 XYZ는 미측정입니다.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <div id="error" class="error" role="alert" hidden></div>
+  <noscript><p class="error">JavaScript를 활성화해 주세요.</p></noscript>
+  <div class="workspace">
+    <section id="views" class="views" aria-label="동기화된 네 화면">
+      <canvas id="renderer" aria-hidden="true"></canvas>
+      <article class="view world-card">
+        <header><h2>가상 공간</h2><output id="avatar-pos" class="tag"></output></header>
+        <div class="surface" data-view="world" aria-label="플레이어와 테스트 도형">
+          <div class="move" aria-label="플레이어 이동"><button type="button" data-move="0,-1" aria-label="앞으로">↑</button><button type="button" data-move="-1,0" aria-label="왼쪽">←</button><button type="button" data-move="0,1" aria-label="뒤로">↓</button><button type="button" data-move="1,0" aria-label="오른쪽">→</button></div>
         </div>
       </article>
       <article class="view monitor">
-        <header><h2>하드웨어 모니터</h2><span id="live-badge" class="tag">장치 미연결</span></header>
+        <header><h2>하드웨어 모니터 <small>2×2</small></h2><span id="peak" class="tag"></span></header>
         <div class="monitor-body">
-          <div class="surface" data-view="monitor" aria-label="미연결 상태의 미니어처 모형">
-            <span class="view-label">패널 목표 표시 · 위치 실측 아님</span>
+          <div class="surface" data-view="monitor" aria-label="한 면의 2×2 패널"></div>
+          <div class="channels"><div id="channel-grid" aria-label="네 패널의 목표값"></div><div class="buttons motor-buttons"><button id="hardware-arm" type="button" disabled>실물 출력 켜기</button><button id="hardware-stop" type="button">출력 정지</button></div></div>
+        </div>
+      </article>
+      <article class="view fine-card">
+        <header><h2>고해상도 CAVE <small>30×30</small></h2><span class="tag">2면</span></header>
+        <div class="surface" data-view="fine" aria-label="두 면의 고해상도 CAVE"></div>
+      </article>
+      <article class="view face-card" aria-labelledby="face-title">
+        <header><h2 id="face-title">머리 자세 <small>IMU</small></h2><span id="sensor-source" class="tag">수동 입력</span></header>
+        <div class="face-stage"><canvas id="face-renderer" aria-label="머리 회전 미리보기"></canvas></div>
+        <div class="face-content">
+          <div class="face-actions"><div class="buttons face-views"><button type="button" data-face-view="front" aria-pressed="true">정면</button><button type="button" data-face-view="iso" aria-pressed="false">입체</button><button id="sensor-neutral" type="button">현재 자세를 정면으로</button></div></div>
+          <div class="pose-group" role="group" aria-label="머리 회전">
+            <label><span>좌우 회전 <output id="pose-yaw" for="head-yaw">0.0°</output></span><input id="head-yaw" type="range" min="-50" max="50" value="0" data-angle="yaw"></label>
+            <label><span>상하 회전 <output id="pose-pitch" for="head-pitch">0.0°</output></span><input id="head-pitch" type="range" min="-35" max="35" value="0" data-angle="pitch"></label>
+            <label><span>좌우 기울기 <output id="pose-roll" for="head-roll">0.0°</output></span><input id="head-roll" type="range" min="-45" max="45" value="0" data-angle="roll"></label>
           </div>
-          <div class="channels">
-            <div class="channels-head"><strong>목표 변위 → PWM</strong><span>0–30mm</span></div>
-            <div id="channel-grid" aria-label="A면의 4채널 목표 변위"></div>
-            <p class="axis-label">위 CH0·1 / 아래 CH2·3 · 0→600µs / 30→2150µs</p>
-            <div class="buttons"><button id="hardware-arm" type="button" disabled>실물 출력 켜기</button><button id="hardware-stop" type="button">출력 정지</button></div>
-            <p id="hardware-status" role="status">노트북 중계기와 MQTT 연결 대기 · 기본 OFF</p>
-            <p id="hardware-actual" class="axis-label">PCA 명령 확인 대기 · 모터 위치 피드백 없음</p>
-            <div class="channel-foot">
-              <button id="inspect" type="button" aria-haspopup="dialog">연결 · 데이터</button>
-              <span id="peak"></span>
-            </div>
-          </div>
+          <details class="pose-options"><summary>위치 · 보정</summary><div class="pose-group" role="group" aria-label="눈 위치">
+            <label><span>좌우 <output for="eye-x">0 cm</output></span><input id="eye-x" type="range" min="-50" max="50" value="0" data-position="0"></label>
+            <label><span>높이 <output for="eye-y">0 cm</output></span><input id="eye-y" type="range" min="-45" max="45" value="0" data-position="1"></label>
+            <label><span>앞뒤 <output for="eye-z">0 cm</output></span><input id="eye-z" type="range" min="-45" max="45" value="0" data-position="2"></label>
+          </div><div class="pose-options-row"><div class="buttons"><button type="button" data-correction="on" aria-pressed="true">보정 켬</button><button type="button" data-correction="off" aria-pressed="false">보정 끔</button></div><label class="pose-response"><input id="sensor-soften" type="checkbox" checked> 미세 움직임 완화</label></div></details>
         </div>
       </article>
     </section>
-
-    <aside class="view face-card" aria-labelledby="face-title">
-      <header><h2 id="face-title">머리 자세 <small>IMU</small></h2><span id="sensor-source" class="tag accent">수동 입력</span></header>
-      <div class="face-stage"><canvas id="face-renderer" aria-label="안경을 쓴 얼굴의 회전 추정 메쉬"></canvas><span class="view-label">회전 추정 · 눈 XYZ 위치 미측정</span><span class="face-credit"><a href="https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf/LeePerrySmith" target="_blank" rel="noopener">Lee Perry-Smith / Infinite-Realities</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY3.0</a> · 형상 편집</span></div>
-      <div class="face-content">
-        <div class="buttons face-views"><button type="button" data-face-view="front" aria-pressed="false">정면</button><button type="button" data-face-view="iso" aria-pressed="true">입체</button><button type="button" data-face-view="side" aria-pressed="false">측면</button><button id="sensor-neutral" type="button">현재 자세를 정면으로</button></div>
-        <div class="pose-readings"><span>좌우 회전<b id="pose-yaw">0.0°</b></span><span>상하 회전<b id="pose-pitch">0.0°</b></span><span>좌우 기울기<b id="pose-roll">0.0°</b></span></div>
-        <p id="pose-direction" class="sensor-note">방향 보정 적용 · 좌우 회전 유지 / 상하 회전·좌우 기울기 반전</p>
-        <p class="sensor-note">눈 XYZ <strong id="pose-xyz">미측정 · 위치 입력 유지</strong></p>
-        <label class="pose-response"><input id="sensor-soften" type="checkbox" checked> 미세 움직임 완화 <span>yaw 유지 · pitch/roll 반전</span></label>
-        <div class="buttons source-buttons"><button id="sensor-manual" type="button" data-input-mode="manual" aria-pressed="true">수동</button><button id="sensor-demo" type="button" data-input-mode="demo" aria-pressed="false">모의 시험</button><button id="sensor-usb" type="button" data-input-mode="usb" aria-pressed="false">USB 센서만</button><button id="sensor-mqtt" type="button" data-input-mode="mqtt" aria-pressed="false">EMQX 수신</button><button id="sensor-stop" type="button" disabled>시험 정지</button></div>
-        <p id="sensor-status" role="status">수동 슬라이더 · 실제 센서 미연결</p>
-        <dl class="sensor-details"><dt>교정</dt><dd id="pose-calibration">대기</dd><dt>최근 수신</dt><dd id="sensor-age">—</dd><dt>남은 시간</dt><dd id="sensor-remaining">300초</dd><dt>장치</dt><dd id="pose-device">미연결</dd><dt>제외 메시지</dt><dd id="pose-invalid">0</dd></dl>
-        <details class="emqx-settings"><summary>EMQX 연결 설정</summary><p>실물 연동은 페이지 상단의 MQTT 연결과 ESP32 USB 연결·시작을 사용하세요. 아래는 서버 주소와 외부 중계 수신 설정입니다.</p>
-          <label for="sensor-broker">WSS 주소</label><input id="sensor-broker" value="wss://gf9ca91f.ala.asia-southeast1.emqxsl.com:8084/mqtt" spellcheck="false">
-          <label for="sensor-topic">자세 토픽</label><input id="sensor-topic" value="ipc/cave/v1/pose" spellcheck="false">
-          <p>페이지 USB 중계의 자세 토픽은 ipc/cave/v1/pose입니다. 인증 정보는 메모리에만 사용하며 저장·다운로드하지 않습니다. 서버 CA는 브라우저가 검증합니다.</p>
-        </details>
-        <details class="emqx-settings"><summary>센서 원시값 · 로그</summary><pre id="pose-raw">센서 수신 대기</pre><button id="sensor-log" type="button" disabled>센서 NDJSON 저장</button><p>현재 시험의 센서 메시지만 최대8백만 문자·6500개까지 보관하며 초과하면 오래된 기록부터 지운다. 인증 정보는 포함하지 않는다.</p></details>
-        <p class="sensor-note">시작 후 3초 준비 → 10초 정면·정지 교정 → 추적. 손을 받쳐 교정하고, 추적 중에는 머리와 함께 움직이며 같은 방향을 유지해 주세요. 기본 센서 축은 +X 오른쪽 / +Y 정면 / +Z 위입니다. 중력은 수직을 맞추며 수평 정면 방향은 이 초기 배치를 따릅니다. 세션은 준비·교정 포함 최대 5분. 좌우 회전은 시간이 지나면 오차가 쌓일 수 있습니다. 메쉬는 설명용이며 실제 얼굴 복원이 아닙니다.</p>
-      </div>
-    </aside>
-    </div>
-    <footer><span id="mouse-hint">화면 클릭: 시점 조작 · Esc: 마우스 해제 · WASD: 이동</span><span>휠 확대·축소 · 터치 드래그 지원 / 가상 변위 0–30mm → 600–2150µs · SPZ 공간은 후속 연동</span></footer>
-  </main>
-
-  <dialog id="transport" aria-labelledby="transport-title">
-    <div class="dialog-head"><h2 id="transport-title">4채널 명령 · MQTT</h2><button type="button" id="close" aria-label="닫기">✕</button></div>
-    <dl class="topics"><dt>명령</dt><dd><code>ipc/cave/v1/command</code></dd><dt>응답</dt><dd><code>ipc/cave/v1/status</code></dd></dl>
-    <label for="broker">브로커 WebSocket 주소</label>
-    <form class="connection" id="connection"><input id="broker" type="text" inputmode="url" value="wss://gf9ca91f.ala.asia-southeast1.emqxsl.com:8084/mqtt" spellcheck="false"><button id="connect" type="submit">연결</button><button id="send" type="button" disabled>모의 JSON 전송</button></form>
-    <p id="mqtt-status" role="status">브로커 미연결</p>
-    <p id="ack-status" role="status">응답 대기</p>
-    <label for="payload">명령 미리보기</label>
-    <pre id="payload" tabindex="0"></pre>
-    <div class="buttons"><button id="mock" type="button">로컬 모의 응답</button><button id="download" type="button">JSON 다운로드</button></div>
-  </dialog>
+  </div>
+  <footer><span id="mouse-hint">화면 클릭 · 마우스 회전 / WASD 이동 / Esc 해제</span><details class="credits"><summary>모델 출처</summary><span><a href="https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf/LeePerrySmith">Lee Perry-Smith / Infinite-Realities</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY3.0</a> · 하단 절단·좌표 변환</span></details></footer>
+</main>
+<dialog id="transport" aria-labelledby="transport-title">
+  <div class="dialog-head"><h2 id="transport-title">명령 데이터</h2><button type="button" id="close" aria-label="닫기">✕</button></div>
+  <dl class="topics"><dt>명령</dt><dd><code>ipc/cave/v1/command</code></dd><dt>응답</dt><dd><code>ipc/cave/v1/status</code></dd></dl>
+  <label for="broker">브로커 WSS 주소</label><form class="connection" id="connection"><input id="broker" type="text" inputmode="url" value="wss://gf9ca91f.ala.asia-southeast1.emqxsl.com:8084/mqtt" spellcheck="false"><button id="connect" type="submit">연결</button><button id="send" type="button" disabled>모의 JSON 전송</button></form>
+  <p id="mqtt-status">브로커 미연결</p><p id="ack-status">응답 대기</p><pre id="payload" tabindex="0"></pre><div class="buttons"><button id="mock" type="button">로컬 모의 응답</button><button id="download" type="button">JSON 다운로드</button></div>
+</dialog>
 </body>
 </html>

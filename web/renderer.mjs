@@ -1,4 +1,4 @@
-import { clamp, coarseResolution, floor, getEyePositions, height, shapes, wall, width, worldPerMm } from './model.mjs';
+import { clamp, coarseResolution, floor, getEyePositions, height, shapes, wall, width, worldPerMm, playerHeading } from './model.mjs';
 
 const vertexSource = `#version 300 es
 in vec3 position;
@@ -78,12 +78,38 @@ vec3 projectScene(vec3 origin, vec3 direction) {
       else if (rate < -0.00001) interval.x = max(interval.x, -offset / rate);
       else if (offset > 0.0) continue;
     }
+    if (kind >= 3) {
+      int sides = kind == 3 ? 3 : 6;
+      for (int edge = 0; edge < 6; edge++) {
+        if (edge >= sides) break;
+        float angle = (float(edge) + 0.5) * 6.28318530718 / float(sides);
+        vec2 n = vec2(cos(angle), sin(angle));
+        float offset = dot(local.xz / bounds.zw, n) - cos(3.14159265359 / float(sides));
+        float rate = dot(direction.xz / bounds.zw, n);
+        if (rate > 0.00001) interval.y = min(interval.y, -offset / rate);
+        else if (rate < -0.00001) interval.x = max(interval.x, -offset / rate);
+        else if (offset > 0.0) interval = vec2(100.0, -1.0);
+      }
+    }
     if (interval.x > interval.y || interval.x >= nearest) continue;
     nearest = interval.x;
     vec3 hit = local + direction * nearest;
     vec3 normal;
     if (abs(hit.y - h) < 0.001) normal = vec3(0.0, 1.0, 0.0);
+    else if (abs(hit.y) < 0.001) normal = vec3(0.0, -1.0, 0.0);
     else if (kind == 1) normal = normalize(vec3(hit.x, 0.0, hit.z));
+    else if (kind >= 3) {
+      int sides = kind == 3 ? 3 : 6;
+      float closest = 100.0;
+      normal = vec3(0.0, 0.0, 1.0);
+      for (int edge = 0; edge < 6; edge++) {
+        if (edge >= sides) break;
+        float angle = (float(edge) + 0.5) * 6.28318530718 / float(sides);
+        vec2 n = vec2(cos(angle), sin(angle));
+        float distance = abs(dot(hit.xz / bounds.zw, n) - cos(3.14159265359 / float(sides)));
+        if (distance < closest) { closest = distance; normal = normalize(vec3(n.x / bounds.z, 0.0, n.y / bounds.w)); }
+      }
+    }
     else if (kind == 2 && abs(hit.y - h * (hit.z + bounds.w) / (2.0 * bounds.w)) < 0.001) {
       normal = normalize(vec3(0.0, 1.0, -h / (2.0 * bounds.w)));
     } else if (abs(abs(hit.x) - bounds.z) < 0.001) normal = vec3(sign(hit.x), 0.0, 0.0);
@@ -174,9 +200,9 @@ class Mesh {
   }
 }
 
-function drawWorld(avatar, showAvatar) {
+function drawWorld(avatar, showAvatar, heading) {
   const mesh = new Mesh();
-  mesh.quad([-30, 0, -30], [30, 0, -30], [30, 0, 30], [-30, 0, 30], [0.20, 0.27, 0.25, 2]);
+  mesh.quad([-100, 0, -100], [100, 0, -100], [100, 0, 100], [-100, 0, 100], [0.20, 0.27, 0.25, 2]);
   for (const shape of shapes) {
     const [x, z] = shape.center;
     const [dx, dz] = shape.half;
@@ -184,6 +210,7 @@ function drawWorld(avatar, showAvatar) {
     const baseY = shape.baseY ?? 0;
     if (shape.kind === 0) mesh.box([x, baseY + h / 2, z], [dx * 2, h, dz * 2], shape.color);
     if (shape.kind === 1) mesh.cylinder([x, z], dx, h, shape.color, 32, baseY);
+    if (shape.kind >= 3) mesh.cylinder([x, z], dx, h, shape.color, shape.kind===3?3:6, baseY);
     if (shape.kind === 2) {
       const a = [x - dx, baseY, z - dz], b = [x + dx, baseY, z - dz];
       const c = [x + dx, baseY, z + dz], d = [x - dx, baseY, z + dz];
@@ -196,18 +223,27 @@ function drawWorld(avatar, showAvatar) {
   }
   if (showAvatar) {
     const [x, z] = avatar;
+    const body = new Mesh();
     const bright = [0.80, 0.98, 0.58];
     const ink = [0.25, 0.34, 0.30];
-    mesh.box([x, 0.94, z], [0.30, 0.53, 0.21], bright);
-    mesh.box([x, 1.39, z], [0.23, 0.24, 0.23], [0.96, 0.85, 0.65]);
-    mesh.box([x, 1.53, z], [0.26, 0.08, 0.30], ink);
+    body.box([0, 0.94, 0], [0.30, 0.53, 0.21], bright);
+    body.box([0, 1.39, 0], [0.23, 0.24, 0.23], [0.96, 0.85, 0.65]);
+    body.box([0, 1.53, 0], [0.26, 0.08, 0.30], ink);
+    body.box([0,1.4,.112],[.23,.18,.035],ink);
+    body.box([0,.98,.12],[.21,.30,.055],shade(bright,.62));
+    body.box([0,1.37,-.13],[.055,.045,.045],[.92,.77,.58]);
     for (const sign of [-1, 1]) {
-      mesh.box([x + sign * 0.094, 0.35, z], [0.123, 0.65, 0.135], ink);
-      mesh.box([x + sign * 0.206, 0.90, z], [0.078, 0.41, 0.10], shade(bright, 0.90));
+      body.box([sign * 0.094, 0.35, 0], [0.123, 0.65, 0.135], ink);
+      body.box([sign * 0.206, 0.90, 0], [0.078, 0.41, 0.10], shade(bright, 0.90));
     }
+    const rotation=heading-Math.PI,c=Math.cos(rotation),s=Math.sin(rotation);
+    for(let i=0;i<body.vertices.length;i+=7){
+      const px=body.vertices[i],pz=body.vertices[i+2];
+      body.vertices[i]=x+c*px+s*pz;body.vertices[i+2]=z-s*px+c*pz;
+    }
+    mesh.vertices.push(...body.vertices);
     const line = [0.66, 0.88, 0.47];
     mesh.box([x, 0.022, z - wall], [width, 0.024, 0.034], line);
-    mesh.box([x - wall, 0.022, z], [0.034, 0.024, width], line);
   }
   return mesh.vertices;
 }
@@ -396,14 +432,14 @@ export function createRenderer(canvas, surfaces) {
     }
     const observer = state.camera === 'eye';
     const eyes = getEyePositions(state.avatar, state.headPosition, state.correction);
-    const worldKey = [state.avatar, state.camera, state.scene].join();
+    const heading=playerHeading(state);
+    const worldKey = [state.avatar, state.camera, state.scene, heading].join();
     if (lastWorld !== worldKey) {
-      upload(buffers.world, drawWorld(state.avatar, !observer));
+      upload(buffers.world, drawWorld(state.avatar, !observer, heading));
       updateSceneUniforms();
       lastWorld = worldKey;
     }
     if (lastCoarse !== coarse) {
-      upload(buffers.coarse, drawCave(coarse, true,[0]));
       upload(buffers.monitor, drawCave(coarse, true,[0]));
       updateFine(fine);
       lastCoarse = coarse;

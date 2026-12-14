@@ -1,0 +1,16 @@
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.test-results/
+logs/
+backups/
+secrets.py
+**/secrets.py
+.env
+.env.*
+*.key
+*.pem
+credentials.json
+.DS_Store
+Thumbs.db

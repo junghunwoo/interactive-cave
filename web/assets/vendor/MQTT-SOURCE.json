@@ -1,0 +1,9 @@
+{
+  "name": "mqtt",
+  "version": "5.16.0",
+  "license": "MIT",
+  "package_metadata": "https://registry.npmjs.org/mqtt/5.16.0",
+  "source_tarball": "https://registry.npmjs.org/mqtt/-/mqtt-5.16.0.tgz",
+  "npm_integrity": "sha512-G0VsEtuJz5sJUgZJaaADMVfW7SIFPzkIuHR+d6rk+tBeSwdCfd9BaIRycRfd2AbyFDEmLlFM+SDQeti/+IbOnw==",
+  "bundle_sha256": "f3cbeae580d3010048938ee370f2db0c15d16e6f7fc147cb32ae5510e571b387"
+}

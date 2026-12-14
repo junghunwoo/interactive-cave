@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.png binary
+*.glb binary
+**/vendor/mqtt-5.16.0.min.js -text
+**/vendor/MQTT-LICENSE.md -text
+**/lee-perry-smith/LeePerrySmith_License.txt -text

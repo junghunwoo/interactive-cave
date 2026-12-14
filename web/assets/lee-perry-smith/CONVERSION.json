@@ -1,0 +1,10 @@
+{
+  "vertices": 8685,
+  "triangles": 16433,
+  "wire_edges": 18512,
+  "original_glb_sha256": "402b8a8ac9f03232e6d64b5962929703a069daf99d3c49ac8eb0e48bedc9c576",
+  "position_scale": 0.5513515674513979,
+  "crop_original_y": -1.65,
+  "head_forward": "-Z",
+  "embedded_offline": true
+}

@@ -1,0 +1,17 @@
+{
+  "name": "interactive-cave",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive CAVE digital twin and ESP32/PCA9685 prototype",
+  "scripts": {
+    "build": "node tools/build-standalone.mjs",
+    "test": "node tests/test_archive.mjs",
+    "test:browser": "node tests/test_archive_browser.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.57.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

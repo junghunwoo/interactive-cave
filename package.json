@@ -5,8 +5,9 @@
   "description": "Interactive CAVE digital twin and ESP32/PCA9685 prototype",
   "scripts": {
     "build": "node tools/build-standalone.mjs",
-    "test": "node tests/test_archive.mjs && node tests/test_scene.mjs",
+    "test": "node tests/test_archive.mjs && node tests/test_scene.mjs && node tests/test_hmd_splat.mjs",
     "test:browser": "node tests/test_archive_browser.cjs",
+    "test:hmd-splat": "node tests/test_hmd_splat.cjs",
     "test:transport": "node tests/test_browser_usb.cjs"
   },
   "devDependencies": {

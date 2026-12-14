@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <meta name="cave-build" content="20261215-view-follow-light-v5">
+  <meta name="cave-build" content="20261215-hmd-sasaek-v6">
   <title>Interactive CAVE</title>
   <link rel="icon" href="data:,">
   <style>
@@ -36,7 +36,43 @@ h1 span{color:#7f90d4}.toolbar{background:#f8f9fd}pre{background:#f6f7fc}
 
 </style>
   <script type="module">
+const view_frameModule = (() => {
+// Shared HMD frame: right-handed RUB, YXZ head rotation, rotation about the eyes.
+// Mouse yaw establishes the body heading. Head rotation never invents translation.
+const eyeReference = [0,1.56,.32];
+function transformDirection(m,p) {
+  return [0,1,2].map(i=>m[i]*p[0]+m[i+3]*p[1]+m[i+6]*p[2]);
+}
+function product(a,b) {
+  return [0,1,2].flatMap(i=>transformDirection(a,b.slice(3*i,3*i+3)));
+}
+function rx(a){const c=Math.cos(a),s=Math.sin(a);return [1,0,0,0,c,s,0,-s,c];}
+function ry(a){const c=Math.cos(a),s=Math.sin(a);return [c,0,-s,0,1,0,s,0,c];}
+function rz(a){const c=Math.cos(a),s=Math.sin(a);return [c,s,0,-s,c,0,0,0,1];}
+function viewFrame(state) {
+  const camera=state.viewCameras.world,head=state.headAngles;
+  const baseYaw=state.camera==='eye'?camera.look.yaw:camera.orbit.yaw+Math.PI;
+  const body=ry(baseYaw-Math.PI);
+  const base=product(body,rx(state.camera==='eye'?camera.look.elevation:0));
+  const rotation=product(product(product(base,ry(head.yaw)),rx(head.pitch)),rz(head.roll));
+  const offset=transformDirection(body,[0,0,eyeReference[2]]);
+  const center=[state.avatar[0]+offset[0],eyeReference[1],state.avatar[1]+offset[2]];
+  const displacement=transformDirection(body,state.headPosition);
+  const sceneViewer=center.map((v,i)=>v+displacement[i]);
+  const viewer=eyeReference.map((v,i)=>v+state.headPosition[i]);
+  return {rotation,center,viewer,sceneViewer,
+    projection:state.correction?viewer:eyeReference,
+    sceneProjection:state.correction?sceneViewer:center};
+}
+function framePoint(frame,point) {
+  const offset=transformDirection(frame.rotation,point.map((v,i)=>v-eyeReference[i]));
+  return frame.center.map((v,i)=>v+offset[i]);
+}
+
+return { eyeReference, transformDirection, viewFrame, framePoint };
+})();
 const modelModule = (() => {
+const { framePoint, transformDirection } = view_frameModule;
 const pitch = { column: 55, row: 70, panel: 40 };
 const width = 1.92;
 const height = 2.40;
@@ -212,9 +248,11 @@ function makeLayout(count, sides = ['A', 'B']) {
 
 function sampleTarget(tile, avatar, heading=Math.PI) {
   const local=tile.wallIndex===0?[tile.tangent,tile.y,0]:[0,tile.y,tile.tangent];
-  const [x,y,z]=rotateToScene(local,heading);
-  const origin = [x+avatar[0],y,z+avatar[1]];
-  const direction = rotateToScene(tile.wallIndex === 0 ? [0, 0, -1] : [-1, 0, 0],heading);
+  const frame=typeof heading==='object'?heading:null;
+  const [x,y,z]=frame?framePoint(frame,local):rotateToScene(local,heading);
+  const origin = frame?[x,y,z]:[x+avatar[0],y,z+avatar[1]];
+  const ray=tile.wallIndex===0?[0,0,-1]:[-1,0,0];
+  const direction = frame?transformDirection(frame.rotation,ray):rotateToScene(ray,heading);
   const depth = Math.min(...shapes.map(shape => hitShape(origin, direction, shape)));
   // Keep the ideal rectangular panels apart near the corner in the preview.
   const cornerClearance = Math.max(0, (tile.tangent + wall - tile.panelWidth / 2 - 0.015) / worldPerMm);
@@ -242,6 +280,172 @@ function makeCommand(tiles, session, sequence, now = Date.now()) {
 }
 
 return { pitch, width, height, floor, wall, worldPerMm, maxStroke, coarseResolution, fineResolution, shapes, selectScene, presets, clamp, movementOffset, playerHeading, caveHeading, rotateToScene, getEyePositions, canStand, makeLayout, sampleTarget, sampleLayout, commandTopic, statusTopic, makeCommand };
+})();
+const digital_twinModule = (() => {
+const { framePoint, transformDirection } = view_frameModule;
+const { wall, worldPerMm, maxStroke, clamp } = modelModule;
+
+let loaded,loading;
+function digitalTwin(){return loaded;}
+async function binary(url,expected){
+  if(!expected||!Number.isInteger(expected.bytes)||expected.bytes<1||expected.bytes>12000000||!/^[a-f0-9]{64}$/.test(expected.sha256))throw Error('스캔 파일 정보 오류');
+  const response=await fetch(url,{signal:AbortSignal.timeout(45000)});
+  if(!response.ok)throw Error('스캔 파일을 읽지 못했습니다 ('+response.status+')');
+  const bytes=await response.arrayBuffer();
+  if(bytes.byteLength!==expected.bytes)throw Error('스캔 파일 크기가 일치하지 않습니다');
+  const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join('');
+  if(hash!==expected.sha256)throw Error('스캔 파일 검증 실패');
+  return bytes;
+}
+async function loadDigitalTwin(base){
+  if(loaded)return loaded;if(loading)return loading;
+  loading=(async()=>{
+    const response=await fetch(new URL('sasaek-pilot.json',base),{signal:AbortSignal.timeout(15000)});
+    if(!response.ok)throw Error('디지털 트윈 정보를 읽지 못했습니다');
+    const meta=await response.json();
+    if(meta.schema!=='ipc.cave.splat-pilot.v1'||!Number.isInteger(meta.points)||meta.points<1||meta.points>250000)throw Error('지원하지 않는 스캔 데이터');
+    if(!Array.isArray(meta.grid?.dims)||meta.grid.dims.length!==3||meta.grid.dims.some(v=>!Number.isInteger(v)||v<2||v>256)
+      ||meta.grid.dims.reduce((a,b)=>a*b,1)>4000000||!(meta.grid.cell>=.01&&meta.grid.cell<=1)
+      ||!Array.isArray(meta.grid.low)||meta.grid.low.length!==3||!meta.grid.low.every(Number.isFinite))throw Error('스캔 격자 정보 오류');
+    const [render,collision]=await Promise.all([binary(new URL(meta.renderFile,base),meta[meta.renderFile]),binary(new URL(meta.collisionFile,base),meta[meta.collisionFile])]);
+    const header=new DataView(render);
+    if(header.getUint32(0,true)!==0x31534743||header.getUint32(4,true)!==meta.points||header.getUint32(8,true)!==40||render.byteLength!==16+40*meta.points)throw Error('가우시안 형식 오류');
+    const sdf=new Float32Array(collision);
+    if(sdf.length!==meta.grid.dims.reduce((a,b)=>a*b,1)||!sdf.every(Number.isFinite))throw Error('깊이 필드 오류');
+    const floats=new Float32Array(render,16);
+    for(let i=0;i<meta.points;i++)for(let j=0;j<9;j++)if(!Number.isFinite(floats[i*10+j]))throw Error('가우시안 좌표 오류');
+    loaded={meta,render:new Uint8Array(render,16),floats,sdf};
+    return loaded;
+  })();
+  try{return await loading;}finally{loading=null;}
+}
+
+function fieldDistance(point,scan=loaded){
+  if(!scan)return Infinity;
+  const {low,dims,cell}=scan.meta.grid;
+  const c=point.map((v,i)=>(v-low[i])/cell-.5),index=c.map(Math.floor),t=c.map((v,i)=>v-index[i]);
+  if(index.some((v,i)=>v<0||v>=dims[i]-1))return Infinity;
+  const [nx,ny]=dims;let result=0;
+  for(let z=0;z<2;z++)for(let y=0;y<2;y++)for(let x=0;x<2;x++){
+    const id=index[0]+x+nx*(index[1]+y+ny*(index[2]+z));
+    result+=scan.sdf[id]*(x?t[0]:1-t[0])*(y?t[1]:1-t[1])*(z?t[2]:1-t[2]);
+  }
+  return result;
+}
+function canWalkScan(x,z,scan=loaded){
+  if(!scan||!Number.isFinite(x)||!Number.isFinite(z))return false;
+  const [low,high]=scan.meta.walkBounds;
+  if(x<low[0]||x>high[0]||z<low[1]||z>high[1])return false;
+  return [.35,.75,1.15,1.55].every(y=>fieldDistance([x,y,z],scan)>.25);
+}
+function scanRay(origin,direction,limit=wall,scan=loaded){
+  let depth=0;
+  // Bounded sphere tracing: finite steps even inside/behind a noisy surface.
+  for(let step=0;step<48&&depth<=limit;step++){
+    const point=origin.map((v,i)=>v+direction[i]*depth);
+    const distance=Math.min(fieldDistance(point,scan),point[1]);
+    if(distance<.025)return depth;
+    if(!Number.isFinite(distance))return Infinity;
+    depth+=clamp(distance*.65,.025,.20);
+  }
+  return Infinity;
+}
+function sampleScan(layout,frame,scan=loaded){
+  return layout.map(tile=>{
+    const local=tile.wallIndex===0?[tile.tangent,tile.y,0]:[0,tile.y,tile.tangent];
+    const direction=transformDirection(frame.rotation,tile.wallIndex===0?[0,0,-1]:[-1,0,0]);
+    // Panel footprint consensus prevents one thin floater from commanding a jump.
+    const depths=[[0,0],[-.065,0],[.065,0],[0,-.065],[0,.065]].map(([dx,dy])=>{
+      const p=[...local];p[tile.wallIndex===0?0:2]+=dx;p[1]+=dy;
+      return scanRay(framePoint(frame,p),direction,wall,scan);
+    }).sort((a,b)=>a-b);
+    const corner=Math.max(0,(tile.tangent+wall-tile.panelWidth/2-.015)/worldPerMm);
+    const max=tile.cornerLimited?Math.min(maxStroke,corner):maxStroke;
+    return {...tile,targetMm:Math.round(clamp((wall-depths[2])/worldPerMm,0,max)*10)/10};
+  });
+}
+class ScanTargetFilter {
+  constructor(){this.reset();}
+  reset(){this.values=new Map();this.last=null;this.moving=false;}
+  step(tiles,now){
+    const dt=this.last==null?0:clamp((now-this.last)/1000,0,.1);this.last=now;this.moving=false;
+    return tiles.map(tile=>{
+      const previous=this.values.get(tile.id)??0,desired=clamp(Number.isFinite(tile.targetMm)?tile.targetMm:0,0,maxStroke);
+      const delta=desired-previous;
+      const value=Math.abs(delta)<.35?previous:previous+clamp(delta,-20*dt,20*dt);
+      if(Math.abs(desired-value)>=.35)this.moving=true;
+      this.values.set(tile.id,value);return {...tile,targetMm:Math.round(value*10)/10};
+    });
+  }
+}
+
+return { digitalTwin, loadDigitalTwin, fieldDistance, canWalkScan, scanRay, sampleScan, ScanTargetFilter };
+})();
+const splat_rendererModule = (() => {
+// Small WebGL2 anisotropic Gaussian renderer. Covariance is decoded offline from
+// SPZ scale/rotation; perspective Jacobian projects it to a screen-space ellipse.
+// Depth sorting + premultiplied alpha; no runtime/CDN library dependency.
+const vs=`#version 300 es
+precision highp float;
+in vec2 corner; in vec3 center; in vec3 diagonal; in vec3 offDiagonal; in vec4 rgba;
+uniform mat4 matrix; uniform vec2 viewport;
+out vec2 kernel; out vec4 color;
+void main(){
+  vec4 p=matrix*vec4(center,1.0);kernel=corner*3.0;color=rgba;
+  if(p.w<0.08||p.z < -p.w||p.z>p.w){gl_Position=vec4(2,2,2,1);return;}
+  vec3 rowX=vec3(matrix[0][0],matrix[1][0],matrix[2][0]);
+  vec3 rowY=vec3(matrix[0][1],matrix[1][1],matrix[2][1]);
+  vec3 rowW=vec3(matrix[0][3],matrix[1][3],matrix[2][3]);
+  vec3 jx=(rowX*p.w-rowW*p.x)/(p.w*p.w)*viewport.x*.5;
+  vec3 jy=(rowY*p.w-rowW*p.y)/(p.w*p.w)*viewport.y*.5;
+  mat3 cov=mat3(diagonal.x,offDiagonal.x,offDiagonal.y,offDiagonal.x,diagonal.y,offDiagonal.z,offDiagonal.y,offDiagonal.z,diagonal.z);
+  float a=dot(jx,cov*jx)+.3,b=dot(jx,cov*jy),d=dot(jy,cov*jy)+.3;
+  float mid=(a+d)*.5,disc=sqrt(max(0.0,(a-d)*(a-d)*.25+b*b));
+  float cap=pow(min(viewport.x,viewport.y)*.18,2.0);
+  vec2 major=abs(b)>.00001?normalize(vec2(b,mid+disc-a)):(a>=d?vec2(1,0):vec2(0,1));
+  vec2 minor=vec2(-major.y,major.x);
+  vec2 shift=major*kernel.x*sqrt(clamp(mid+disc,.3,cap))+minor*kernel.y*sqrt(clamp(mid-disc,.3,cap));
+  gl_Position=vec4((p.xy/p.w+shift*2.0/viewport)*p.w,p.z,p.w);
+}`;
+const fs=`#version 300 es
+precision highp float;in vec2 kernel;in vec4 color;out vec4 pixel;
+void main(){float power=dot(kernel,kernel);if(power>9.0)discard;float a=min(.98,color.a*exp(-.5*power));if(a<.0039)discard;pixel=vec4(color.rgb*a,a);}`;
+function shader(gl,source,type){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+function createSplatRenderer(gl){
+  const program=gl.createProgram(),vertex=shader(gl,vs,gl.VERTEX_SHADER),fragment=shader(gl,fs,gl.FRAGMENT_SHADER);
+  gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  gl.deleteShader(vertex);gl.deleteShader(fragment);
+  const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+  const quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]),gl.STATIC_DRAW);
+  const attribute=(name,n,type,normalized,stride,offset,divisor)=>{const loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,type,normalized,stride,offset);gl.vertexAttribDivisor(loc,divisor);};
+  attribute('corner',2,gl.FLOAT,false,8,0,0);
+  const instances=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,instances);
+  attribute('center',3,gl.FLOAT,false,40,0,1);attribute('diagonal',3,gl.FLOAT,false,40,12,1);attribute('offDiagonal',3,gl.FLOAT,false,40,24,1);attribute('rgba',4,gl.UNSIGNED_BYTE,true,40,36,1);
+  const matrixLocation=gl.getUniformLocation(program,'matrix'),viewportLocation=gl.getUniformLocation(program,'viewport');
+  let current,words,sorted,buckets,counts;const bins=1024;
+  return function draw(scan,matrix,width,height){
+    if(current!==scan){current=scan;words=new Uint32Array(scan.render.buffer,scan.render.byteOffset);sorted=new Uint32Array(words.length);buckets=new Uint16Array(scan.meta.points);counts=new Uint32Array(bins);}
+    counts.fill(0);const floats=scan.floats;
+    for(let i=0;i<scan.meta.points;i++){
+      const j=i*10,x=floats[j],y=floats[j+1],z=floats[j+2];
+      const w=matrix[3]*x+matrix[7]*y+matrix[11]*z+matrix[15];
+      const px=matrix[0]*x+matrix[4]*y+matrix[8]*z+matrix[12],py=matrix[1]*x+matrix[5]*y+matrix[9]*z+matrix[13];
+      if(w<.08||Math.abs(px)>w*1.3||Math.abs(py)>w*1.3){buckets[i]=65535;continue;}
+      const bucket=Math.min(bins-1,Math.max(0,bins-1-Math.floor(w/60*bins)));buckets[i]=bucket;counts[bucket]++;
+    }
+    let count=0;for(let i=0;i<bins;i++){const n=counts[i];counts[i]=count;count+=n;}
+    for(let i=0;i<scan.meta.points;i++){const b=buckets[i];if(b===65535)continue;const j=counts[b]++*10;sorted.set(words.subarray(i*10,i*10+10),j);}
+    gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,instances);
+    gl.bufferData(gl.ARRAY_BUFFER,sorted.subarray(0,count*10),gl.DYNAMIC_DRAW);
+    gl.uniformMatrix4fv(matrixLocation,false,matrix);gl.uniform2f(viewportLocation,width,height);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    gl.drawArraysInstanced(gl.TRIANGLES,0,6,count);
+    gl.depthMask(true);gl.disable(gl.BLEND);
+  };
+}
+
+return { createSplatRenderer };
 })();
 const hardwareModule = (() => {
 const { clamp, maxStroke } = modelModule;
@@ -976,7 +1180,10 @@ class BrowserBridge {
 return { BrowserBridge };
 })();
 const rendererModule = (() => {
-const { clamp, coarseResolution, floor, getEyePositions, height, shapes, wall, width, worldPerMm, playerHeading, caveHeading, rotateToScene } = modelModule;
+const { clamp, coarseResolution, floor, height, shapes, wall, width, worldPerMm, playerHeading, caveHeading } = modelModule;
+const { viewFrame, framePoint, transformDirection } = view_frameModule;
+const { digitalTwin } = digital_twinModule;
+const { createSplatRenderer } = splat_rendererModule;
 
 const vertexSource = `#version 300 es
 in vec3 position;
@@ -998,6 +1205,8 @@ in vec4 color;
 uniform vec3 projectionEye;
 uniform vec3 sceneProjectionEye;
 uniform mat3 sceneRotation;
+uniform bool scanActive;
+uniform samplerCube scanEnvironment;
 uniform vec4 shapeBounds[16];
 uniform vec4 shapeColor[16];
 uniform vec2 shapeData[16];
@@ -1025,6 +1234,7 @@ vec2 slab(vec3 origin, vec3 direction, vec3 low, vec3 high) {
 }
 
 vec3 projectScene(vec3 origin, vec3 direction) {
+  if(scanActive) return texture(scanEnvironment,direction).rgb;
   float nearest = 100.0;
   vec3 shade = mix(vec3(0.90, 0.92, 0.98), vec3(0.99, 0.99, 1.0), max(direction.y, 0.0));
   if (direction.y < -0.0001) {
@@ -1115,9 +1325,9 @@ const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const shade = (color, light) => [...color.slice(0, 3).map(channel => channel * light), 0];
 
-function viewProjection(eye, target, aspect, fov, roll) {
+function viewProjection(eye, target, aspect, fov, roll=0, vertical=[0,1,0]) {
   const z = normal(sub(eye, target));
-  const right = normal(cross([0, 1, 0], z));
+  const right = normal(cross(vertical, z));
   const up = cross(z, right);
   const x = add(scale(right, Math.cos(roll)), scale(up, Math.sin(roll)));
   const y = cross(z, x);
@@ -1179,10 +1389,10 @@ class Mesh {
   }
 }
 
-function drawWorld(avatar, showAvatar, heading, rigHeading) {
+function drawWorld(avatar, showAvatar, heading, rigHeading, frame, scanMode=false) {
   const mesh = new Mesh();
   mesh.quad([-100, 0, -100], [100, 0, -100], [100, 0, 100], [-100, 0, 100], [0.91, 0.92, 0.96, 2]);
-  for (const shape of shapes) {
+  for (const shape of (scanMode?[]:shapes)) {
     const [x, z] = shape.center;
     const [dx, dz] = shape.half;
     const h = shape.height;
@@ -1199,6 +1409,12 @@ function drawWorld(avatar, showAvatar, heading, rigHeading) {
       mesh.triangle(a, d, f, shade(shape.color, 0.68));
       mesh.triangle(b, c, e, shade(shape.color, 0.74));
     }
+  }
+  if(scanMode){
+    const [low,high]=digitalTwin().meta.walkBounds;
+    const color=[.62,.66,.84],y=.025;
+    for(const x of [low[0],high[0]])mesh.box([x,y,(low[1]+high[1])/2],[.025,.012,high[1]-low[1]],color);
+    for(const z of [low[1],high[1]])mesh.box([(low[0]+high[0])/2,y,z],[high[0]-low[0],.012,.025],color);
   }
   if (showAvatar) {
     const [x, z] = avatar;
@@ -1224,8 +1440,8 @@ function drawWorld(avatar, showAvatar, heading, rigHeading) {
     const guide=new Mesh();
     guide.box([0,0.022,-wall],[width,.024,.034],[.43,.49,.76]);
     for(let i=0;i<guide.vertices.length;i+=7){
-      const point=rotateToScene(guide.vertices.slice(i,i+3),rigHeading);
-      guide.vertices[i]=point[0]+x;guide.vertices[i+1]=point[1];guide.vertices[i+2]=point[2]+z;
+      const point=framePoint(frame,guide.vertices.slice(i,i+3));
+      guide.vertices[i]=point[0];guide.vertices[i+1]=point[1];guide.vertices[i+2]=point[2];
     }
     mesh.vertices.push(...guide.vertices);
   }
@@ -1321,6 +1537,32 @@ function createRenderer(canvas, surfaces) {
   const projectionEyeLocation = location('projectionEye');
   const sceneProjectionEyeLocation = location('sceneProjectionEye');
   const sceneRotationLocation = location('sceneRotation');
+  const scanActiveLocation=location('scanActive');
+  const drawSplats=createSplatRenderer(gl);
+  const cubeSize=256,cubeTexture=gl.createTexture(),cubeFramebuffer=gl.createFramebuffer();
+  const cubeDepth=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,cubeDepth);
+  gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,cubeSize,cubeSize);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_CUBE_MAP,cubeTexture);
+  for(let side=0;side<6;side++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+side,0,gl.RGBA,cubeSize,cubeSize,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  for(const param of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_CUBE_MAP,param,gl.CLAMP_TO_EDGE);
+  gl.uniform1i(location('scanEnvironment'),0);
+  let environmentCenter;
+  function updateEnvironment(scan,eye){
+    if(environmentCenter&&Math.hypot(...eye.map((v,i)=>v-environmentCenter[i]))<.04)return;
+    environmentCenter=[...eye];
+    gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,cubeFramebuffer);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,cubeDepth);
+    const axes=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    const ups=[[0,-1,0],[0,-1,0],[0,0,1],[0,0,-1],[0,-1,0],[0,-1,0]];
+    for(let side=0;side<6;side++){
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X+side,cubeTexture,0);
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('스캔 투영 버퍼 오류');
+      gl.viewport(0,0,cubeSize,cubeSize);gl.clearColor(.94,.95,.98,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      drawSplats(scan,viewProjection(eye,add(eye,axes[side]),1,Math.PI/2,0,ups[side]),cubeSize,cubeSize);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(program);gl.enable(gl.SCISSOR_TEST);
+  }
   function updateSceneUniforms() {
     gl.uniform1i(location('shapeCount'), shapes.length);
     const bounds = new Float32Array(64), colors = new Float32Array(64), data = new Float32Array(32);
@@ -1406,6 +1648,7 @@ function createRenderer(canvas, surfaces) {
   }
 
   return function render(state, coarse, fine) {
+    gl.useProgram(program);
     const page = canvas.getBoundingClientRect();
     const pixelRatio = Math.min(devicePixelRatio, 1.5);
     const w = Math.round(page.width * pixelRatio);
@@ -1416,12 +1659,15 @@ function createRenderer(canvas, surfaces) {
       canvas.height = h;
     }
     const observer = state.camera === 'eye';
-    const rigHeading=caveHeading(state),angle=rigHeading-Math.PI,c=Math.cos(angle),s=Math.sin(angle);
-    const eyes = getEyePositions(state.avatar, state.headPosition, state.correction,rigHeading);
+    const rigHeading=caveHeading(state),frame=viewFrame(state);
+    const eyes = frame;
+    const scan=state.scene==='digital-twin'?digitalTwin():null;
+    if(scan)updateEnvironment(scan,eyes.sceneProjection);else environmentCenter=null;
+    gl.uniform1i(scanActiveLocation,scan?1:0);
     const heading=playerHeading(state);
-    const worldKey = [state.avatar, state.camera, state.scene, heading,rigHeading].join();
+    const worldKey = [state.avatar, state.camera, state.scene, heading,frame.rotation].join();
     if (lastWorld !== worldKey) {
-      upload(buffers.world, drawWorld(state.avatar, !observer, heading,rigHeading));
+      upload(buffers.world, drawWorld(state.avatar, !observer, heading,rigHeading,frame,!!scan));
       updateSceneUniforms();
       lastWorld = worldKey;
     }
@@ -1432,8 +1678,9 @@ function createRenderer(canvas, surfaces) {
     }
     gl.uniform3fv(projectionEyeLocation, eyes.projection);
     gl.uniform3fv(sceneProjectionEyeLocation, eyes.sceneProjection);
-    gl.uniformMatrix3fv(sceneRotationLocation,false,new Float32Array([c,0,-s,0,1,0,s,0,c]));
-    const angles = state.headAngles;
+    gl.uniformMatrix3fv(sceneRotationLocation,false,new Float32Array(frame.rotation));
+    canvas.dataset.viewFrame=JSON.stringify(frame.rotation);canvas.dataset.activeScene=state.scene;
+    canvas.dataset.splats=String(scan?.meta.points??0);
     gl.disable(gl.SCISSOR_TEST);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -1444,7 +1691,9 @@ function createRenderer(canvas, surfaces) {
       const { yaw, elevation, zoom } = controls.orbit;
       const direction = cameraDirection(yaw, elevation);
       const look = controls.look;
-      const gaze = cameraDirection(look.yaw + (name==='world'?angles.yaw:0), clamp(look.elevation + angles.pitch, -1.50, 1.50));
+      // The proxy displays head rotation in its image. Applying it to the local
+      // CAVE preview camera as well would rotate the head twice.
+      const gaze = name==='world'?transformDirection(frame.rotation,[0,0,-1]):cameraDirection(look.yaw,look.elevation);
       const fov = observer ? 2 * Math.atan(Math.tan(1.48 / 2) * look.zoom) : 0.69;
       const rect = surface.getBoundingClientRect();
       const sx = Math.round((rect.left - page.left) * pixelRatio);
@@ -1464,8 +1713,11 @@ function createRenderer(canvas, surfaces) {
       const distance = (name === 'world' ? 5.7 : 5.1) * zoom * Math.max(1, 1.08 / aspect);
       const from = observer ? (name === 'world' ? eyes.sceneViewer : eyes.viewer) : add(anchor, scale(direction, distance));
       const target = observer ? add(from, gaze) : anchor;
-      gl.uniformMatrix4fv(matrixLocation, false, viewProjection(from, target, aspect, fov, observer ? angles.roll : 0));
+      const vertical=observer&&name==='world'?transformDirection(frame.rotation,[0,1,0]):[0,1,0];
+      const matrix=viewProjection(from,target,aspect,fov,0,vertical);
+      gl.uniformMatrix4fv(matrixLocation, false, matrix);
       drawGeometry(buffers[name]);
+      if(name==='world'&&scan){drawSplats(scan,matrix,sw,sh);gl.useProgram(program);}
       if (name === 'fine') {
         for (const { geometry, count } of fineWalls) {
           gl.bindVertexArray(geometry.vao);
@@ -1491,7 +1743,7 @@ return { panelCorners, createRenderer };
 const appModule = (() => {
 const {
   canStand, clamp, coarseResolution, commandTopic, fineResolution, makeCommand, makeLayout, maxStroke, presets,
-  sampleLayout, selectScene, movementOffset, caveHeading,
+  sampleLayout, selectScene, movementOffset,
 } = modelModule;
 const { hardwareTopic, hardwareStatusTopic, hardwareStatusSchema, channelForTile, pulseForTarget, makeHardwareCommand } = hardwareModule;
 const { createRenderer } = rendererModule;
@@ -1499,6 +1751,8 @@ const { openMqtt, readSimulationAck } = mqttModule;
 const { createSensorUI } = sensor_uiModule;
 const { displayAngleSigns } = poseModule;
 const { BrowserBridge } = browser_bridgeModule;
+const { viewFrame } = view_frameModule;
+const { digitalTwin, loadDigitalTwin, canWalkScan, sampleScan, ScanTargetFilter } = digital_twinModule;
 
 const byId = id => document.getElementById(id);
 const surfaces = [...document.querySelectorAll('[data-view]')];
@@ -1532,6 +1786,8 @@ let sensorUI;
 let coarse;
 let fine;
 let targetKey='';
+let rawCoarse,rawFine,sceneRequest=0;
+const coarseFilter=new ScanTargetFilter(),fineFilter=new ScanTargetFilter();
 let render;
 let frame = 0;
 let lastFrame = 0;
@@ -1562,11 +1818,19 @@ function showCommand(command) {
   return json;
 }
 
-function updateTargets() {
-  const heading=caveHeading(state);
-  targetKey=[state.avatar,heading,state.scene].join();
-  coarse = sampleLayout(coarseLayout, state.avatar,heading);
-  fine = sampleLayout(fineLayout, state.avatar,heading);
+function targetSignature(){return [state.avatar,viewFrame(state).rotation,state.scene].join();}
+function updateTargets(now=performance.now()) {
+  const frame=viewFrame(state),signature=targetSignature();
+  if(targetKey!==signature){
+    targetKey=signature;
+    if(state.scene==='digital-twin'){
+      rawCoarse=sampleScan(coarseLayout,frame);rawFine=sampleScan(fineLayout,frame);
+    }else{
+      rawCoarse=sampleLayout(coarseLayout,state.avatar,frame);rawFine=sampleLayout(fineLayout,state.avatar,frame);
+    }
+  }
+  coarse=state.scene==='digital-twin'?coarseFilter.step(rawCoarse,now):rawCoarse;
+  fine=state.scene==='digital-twin'?fineFilter.step(rawFine,now):rawFine;
   coarse.forEach((tile, index) => {
     const { id, targetMm } = tile;
     const value = targetMm.toFixed(1);
@@ -1585,8 +1849,9 @@ function updateButtons(buttons, property, value) {
 
 function move(dx, dz) {
   const [x, z] = state.avatar;
-  const nextX = canStand(x + dx, z) ? x + dx : x;
-  const nextZ = canStand(nextX, z + dz) ? z + dz : z;
+  const canMove=state.scene==='digital-twin'?canWalkScan:canStand;
+  const nextX = canMove(x + dx, z) ? x + dx : x;
+  const nextZ = canMove(nextX, z + dz) ? z + dz : z;
   if (nextX === x && nextZ === z) return;
   state.avatar = [nextX, nextZ];
   updateTargets();
@@ -1608,20 +1873,38 @@ function draw(time) {
   } else {
     lastFrame = 0;
   }
-  if(targetKey!==[state.avatar,caveHeading(state),state.scene].join())updateTargets();
+  if(targetKey!==targetSignature()||(state.scene==='digital-twin'&&(coarseFilter.moving||fineFilter.moving)))updateTargets(time);
   render?.(state, coarse, fine);
   sensorUI?.renderManual(state.headAngles);
-  if (keys.size) requestRender();
+  if (keys.size||(state.scene==='digital-twin'&&(coarseFilter.moving||fineFilter.moving))) requestRender();
 }
 
 function requestRender() {
   if (!frame) frame = requestAnimationFrame(draw);
 }
 
-for (const button of document.querySelectorAll('[data-scene]')) button.addEventListener('click', () => {
+for (const button of document.querySelectorAll('[data-scene]')) button.addEventListener('click', async () => {
   if(button.disabled)return;
-  state.scene = button.dataset.scene; selectScene(state.scene);
-  state.avatar = [...presets.cylinder];
+  const request=++sceneRequest,name=button.dataset.scene;
+  stopHardware('장면 변경 · 출력 OFF');byId('hardware-arm').disabled=true;
+  if(name==='digital-twin'){
+    byId('scene-status').textContent='사색의 광장 불러오는 중…';button.setAttribute('aria-busy','true');
+    try{await loadDigitalTwin(new URL(button.dataset.assets,document.baseURI));}
+    catch(error){if(request===sceneRequest)byId('scene-status').textContent=error.message+' · 기존 맵을 계속 사용합니다';return;}
+    finally{button.removeAttribute('aria-busy');}
+    if(request!==sceneRequest)return;
+    state.scene=name;state.avatar=[...digitalTwin().meta.spawn];
+    const heading=digitalTwin().meta.heading;
+    state.viewCameras.world.look={yaw:heading,elevation:0,zoom:1};
+    state.viewCameras.world.orbit={yaw:heading-Math.PI,elevation:.44,zoom:1};
+    byId('scene-status').textContent='사색의 광장 · 분수 옆 보도 시험 구역';
+    byId('hardware-status').textContent='SPZ 시험 모드 · 실물 출력 잠금';
+    byId('hardware-arm').title='점군 축척·접촉 형상은 아직 실기기에서 검증하지 않았습니다.';
+  }else{
+    state.scene='original';selectScene('original');state.avatar=[...presets.cylinder];
+    byId('scene-status').textContent='';byId('hardware-arm').title='';
+  }
+  targetKey='';coarseFilter.reset();fineFilter.reset();
   updateButtons([...document.querySelectorAll('[data-scene]')], 'scene', state.scene);
   updateTargets(); requestRender();
 });
@@ -1668,9 +1951,11 @@ for (const slider of poseInputs) {
 }
 
 byId('reset').addEventListener('click', () => {
+  ++sceneRequest;stopHardware('초기화 · 출력 OFF');byId('scene-status').textContent='';
   byId('sensor-manual').click();
   document.querySelector('[data-face-view="front"]').click();
   state = initialState();
+  targetKey='';coarseFilter.reset();fineFilter.reset();
   selectScene('original');
   document.exitPointerLock?.();
   updateButtons([...document.querySelectorAll('[data-scene]')], 'scene', 'original');
@@ -1793,9 +2078,10 @@ function receiveHardware(payload) {
   hardwareLastSequence=p.sequence;hardwareState=p;hardwareReceivedAt=performance.now();
   if(hardwareRequested&&p.armed===false&&p.armId===hardwareArmId)stopHardware('보드가 실물 출력을 중단했습니다 · '+(p.reason??''));
   const ready=p.state==='tracking'&&p.pcaOk===true;
-  byId('hardware-arm').disabled=!ready||!connection?.connected;
+  byId('hardware-arm').disabled=!ready||!connection?.connected||state.scene!=='original';
   byId('hardware-arm').textContent=hardwareRequested?'실물 출력 중':'실물 출력 켜기';
   byId('hardware-status').textContent=`${p.armed?'출력 중':'출력 OFF'} · ${p.state} · 남은 ${Math.max(0,Math.ceil((300000-p.elapsedMs)/1000))}초`;
+  if(state.scene==='digital-twin')byId('hardware-status').textContent='SPZ 시험 모드 · 실물 출력 잠금';
   byId('hardware-actual').textContent=p.channelsUs.map((us,ch)=>`CH${ch}: ${us==null?'OFF':us+'µs'}`).join(' / ');
   byId('live-badge').textContent=p.armed?'PCA 명령 적용':'PCA 연결 · OFF';
   if(p.state==='stopped'||p.state==='error'){
@@ -1804,7 +2090,7 @@ function receiveHardware(payload) {
 }
 byId('hardware-arm').addEventListener('click',()=>{
   if(hardwareRequested){stopHardware();return;}
-  if(!hardwareState||hardwareState.state!=='tracking'||performance.now()-hardwareReceivedAt>2000||!connection?.connected)return;
+  if(state.scene!=='original'||!hardwareState||hardwareState.state!=='tracking'||performance.now()-hardwareReceivedAt>2000||!connection?.connected)return;
   hardwareArmId=crypto.randomUUID?.()??String(Date.now());hardwareRequested=true;
   if(!publishHardware('ARM'))stopHardware('연결을 확인해 주세요');
   else{byId('hardware-arm').textContent='실물 출력 중';byId('hardware-status').textContent='보드의 출력 승인 대기';}
@@ -2041,8 +2327,8 @@ return {  };
   <section class="toolbar" aria-label="공간과 시점">
     <div class="control"><span class="control-label">장면</span><div class="buttons" aria-label="공간 선택">
       <button type="button" data-scene="original" aria-pressed="true">기존 맵</button>
-      <button type="button" data-scene="digital-twin" aria-pressed="false" disabled title="사색의 광장 SPZ 연동은 다음 작업에서 추가합니다">디지털 트윈</button>
-    </div></div>
+      <button type="button" data-scene="digital-twin" aria-pressed="false" data-assets="./assets/sasaek/" title="사색의 광장 · 분수 옆 보도 시험 구역">디지털 트윈</button>
+    </div><span id="scene-status" class="tag" role="status"></span></div>
     <div class="control"><div class="buttons" aria-label="카메라 시점">
       <button type="button" data-camera="overview" aria-pressed="true">3인칭</button>
       <button type="button" data-camera="eye" aria-pressed="false">눈 시점</button>
@@ -2139,7 +2425,7 @@ return {  };
       </article>
     </section>
   </div>
-  <footer><span id="mouse-hint">화면 클릭 · 마우스 회전 / WASD 이동 / Esc 해제</span><details class="credits"><summary>모델 출처</summary><span><a href="https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf/LeePerrySmith">Lee Perry-Smith / Infinite-Realities</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY3.0</a> · 하단 절단·좌표 변환</span></details></footer>
+  <footer><span id="mouse-hint">화면 클릭 · 마우스 회전 / WASD 이동 / Esc 해제</span><details class="credits"><summary>모델 출처</summary><span><a href="https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf/LeePerrySmith">Lee Perry-Smith / Infinite-Realities</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY3.0</a> · 하단 절단·좌표 변환<br>사색의 광장 SPZ: 준형 학생 · 교내 스캔 · 시작점 주변 축소본</span></details></footer>
 </main>
 <dialog id="transport" aria-labelledby="transport-title">
   <div class="dialog-head"><h2 id="transport-title">명령 데이터</h2><button type="button" id="close" aria-label="닫기">✕</button></div>

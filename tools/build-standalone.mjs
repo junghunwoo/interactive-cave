@@ -1,6 +1,6 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 
-const names = ['model', 'hardware', 'pose', 'head-data', 'face', 'mqtt', 'sensor-ui', 'browser-bridge', 'renderer', 'app'];
+const names = ['view-frame', 'model', 'digital-twin', 'splat-renderer', 'hardware', 'pose', 'head-data', 'face', 'mqtt', 'sensor-ui', 'browser-bridge', 'renderer', 'app'];
 const read = name => readFile(new URL('../web/' + name, import.meta.url), 'utf8').then(text=>text.replace(/\r\n?/g,'\n'));
 const modules = [];
 for (const name of names) {
@@ -18,6 +18,7 @@ for (const name of names) {
 const css = await read('style.css');
 const html = (await read('index.html'))
   .replace('href="../demo.html"','href="./demo.html"')
+  .replace('data-assets="../assets/','data-assets="./assets/')
   .replace('<link rel="stylesheet" href="./style.css">', () => `<style>\n${css}\n</style>`)
   .replace('<script type="module" src="./app.mjs"></script>', () => `<script type="module">\n${modules.join('\n')}\n</script>`);
 const output = new URL('../index.html', import.meta.url);

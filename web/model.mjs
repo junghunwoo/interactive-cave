@@ -1,3 +1,4 @@
+import { framePoint, transformDirection } from './view-frame.mjs';
 export const pitch = { column: 55, row: 70, panel: 40 };
 export const width = 1.92;
 export const height = 2.40;
@@ -173,9 +174,11 @@ export function makeLayout(count, sides = ['A', 'B']) {
 
 export function sampleTarget(tile, avatar, heading=Math.PI) {
   const local=tile.wallIndex===0?[tile.tangent,tile.y,0]:[0,tile.y,tile.tangent];
-  const [x,y,z]=rotateToScene(local,heading);
-  const origin = [x+avatar[0],y,z+avatar[1]];
-  const direction = rotateToScene(tile.wallIndex === 0 ? [0, 0, -1] : [-1, 0, 0],heading);
+  const frame=typeof heading==='object'?heading:null;
+  const [x,y,z]=frame?framePoint(frame,local):rotateToScene(local,heading);
+  const origin = frame?[x,y,z]:[x+avatar[0],y,z+avatar[1]];
+  const ray=tile.wallIndex===0?[0,0,-1]:[-1,0,0];
+  const direction = frame?transformDirection(frame.rotation,ray):rotateToScene(ray,heading);
   const depth = Math.min(...shapes.map(shape => hitShape(origin, direction, shape)));
   // Keep the ideal rectangular panels apart near the corner in the preview.
   const cornerClearance = Math.max(0, (tile.tangent + wall - tile.panelWidth / 2 - 0.015) / worldPerMm);

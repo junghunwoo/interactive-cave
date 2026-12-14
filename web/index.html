@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <meta name="cave-build" content="20261215-view-follow-light-v5">
+  <meta name="cave-build" content="20261215-hmd-sasaek-v6">
   <title>Interactive CAVE</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
@@ -20,8 +20,8 @@
   <section class="toolbar" aria-label="공간과 시점">
     <div class="control"><span class="control-label">장면</span><div class="buttons" aria-label="공간 선택">
       <button type="button" data-scene="original" aria-pressed="true">기존 맵</button>
-      <button type="button" data-scene="digital-twin" aria-pressed="false" disabled title="사색의 광장 SPZ 연동은 다음 작업에서 추가합니다">디지털 트윈</button>
-    </div></div>
+      <button type="button" data-scene="digital-twin" aria-pressed="false" data-assets="../assets/sasaek/" title="사색의 광장 · 분수 옆 보도 시험 구역">디지털 트윈</button>
+    </div><span id="scene-status" class="tag" role="status"></span></div>
     <div class="control"><div class="buttons" aria-label="카메라 시점">
       <button type="button" data-camera="overview" aria-pressed="true">3인칭</button>
       <button type="button" data-camera="eye" aria-pressed="false">눈 시점</button>
@@ -118,7 +118,7 @@
       </article>
     </section>
   </div>
-  <footer><span id="mouse-hint">화면 클릭 · 마우스 회전 / WASD 이동 / Esc 해제</span><details class="credits"><summary>모델 출처</summary><span><a href="https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf/LeePerrySmith">Lee Perry-Smith / Infinite-Realities</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY3.0</a> · 하단 절단·좌표 변환</span></details></footer>
+  <footer><span id="mouse-hint">화면 클릭 · 마우스 회전 / WASD 이동 / Esc 해제</span><details class="credits"><summary>모델 출처</summary><span><a href="https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf/LeePerrySmith">Lee Perry-Smith / Infinite-Realities</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY3.0</a> · 하단 절단·좌표 변환<br>사색의 광장 SPZ: 준형 학생 · 교내 스캔 · 시작점 주변 축소본</span></details></footer>
 </main>
 <dialog id="transport" aria-labelledby="transport-title">
   <div class="dialog-head"><h2 id="transport-title">명령 데이터</h2><button type="button" id="close" aria-label="닫기">✕</button></div>

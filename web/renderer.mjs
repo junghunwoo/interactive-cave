@@ -1,4 +1,7 @@
-import { clamp, coarseResolution, floor, getEyePositions, height, shapes, wall, width, worldPerMm, playerHeading, caveHeading, rotateToScene } from './model.mjs';
+import { clamp, coarseResolution, floor, height, shapes, wall, width, worldPerMm, playerHeading, caveHeading } from './model.mjs';
+import { viewFrame, framePoint, transformDirection } from './view-frame.mjs';
+import { digitalTwin } from './digital-twin.mjs';
+import { createSplatRenderer } from './splat-renderer.mjs';
 
 const vertexSource = `#version 300 es
 in vec3 position;
@@ -20,6 +23,8 @@ in vec4 color;
 uniform vec3 projectionEye;
 uniform vec3 sceneProjectionEye;
 uniform mat3 sceneRotation;
+uniform bool scanActive;
+uniform samplerCube scanEnvironment;
 uniform vec4 shapeBounds[16];
 uniform vec4 shapeColor[16];
 uniform vec2 shapeData[16];
@@ -47,6 +52,7 @@ vec2 slab(vec3 origin, vec3 direction, vec3 low, vec3 high) {
 }
 
 vec3 projectScene(vec3 origin, vec3 direction) {
+  if(scanActive) return texture(scanEnvironment,direction).rgb;
   float nearest = 100.0;
   vec3 shade = mix(vec3(0.90, 0.92, 0.98), vec3(0.99, 0.99, 1.0), max(direction.y, 0.0));
   if (direction.y < -0.0001) {
@@ -137,9 +143,9 @@ const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const shade = (color, light) => [...color.slice(0, 3).map(channel => channel * light), 0];
 
-function viewProjection(eye, target, aspect, fov, roll) {
+function viewProjection(eye, target, aspect, fov, roll=0, vertical=[0,1,0]) {
   const z = normal(sub(eye, target));
-  const right = normal(cross([0, 1, 0], z));
+  const right = normal(cross(vertical, z));
   const up = cross(z, right);
   const x = add(scale(right, Math.cos(roll)), scale(up, Math.sin(roll)));
   const y = cross(z, x);
@@ -201,10 +207,10 @@ class Mesh {
   }
 }
 
-function drawWorld(avatar, showAvatar, heading, rigHeading) {
+function drawWorld(avatar, showAvatar, heading, rigHeading, frame, scanMode=false) {
   const mesh = new Mesh();
   mesh.quad([-100, 0, -100], [100, 0, -100], [100, 0, 100], [-100, 0, 100], [0.91, 0.92, 0.96, 2]);
-  for (const shape of shapes) {
+  for (const shape of (scanMode?[]:shapes)) {
     const [x, z] = shape.center;
     const [dx, dz] = shape.half;
     const h = shape.height;
@@ -221,6 +227,12 @@ function drawWorld(avatar, showAvatar, heading, rigHeading) {
       mesh.triangle(a, d, f, shade(shape.color, 0.68));
       mesh.triangle(b, c, e, shade(shape.color, 0.74));
     }
+  }
+  if(scanMode){
+    const [low,high]=digitalTwin().meta.walkBounds;
+    const color=[.62,.66,.84],y=.025;
+    for(const x of [low[0],high[0]])mesh.box([x,y,(low[1]+high[1])/2],[.025,.012,high[1]-low[1]],color);
+    for(const z of [low[1],high[1]])mesh.box([(low[0]+high[0])/2,y,z],[high[0]-low[0],.012,.025],color);
   }
   if (showAvatar) {
     const [x, z] = avatar;
@@ -246,8 +258,8 @@ function drawWorld(avatar, showAvatar, heading, rigHeading) {
     const guide=new Mesh();
     guide.box([0,0.022,-wall],[width,.024,.034],[.43,.49,.76]);
     for(let i=0;i<guide.vertices.length;i+=7){
-      const point=rotateToScene(guide.vertices.slice(i,i+3),rigHeading);
-      guide.vertices[i]=point[0]+x;guide.vertices[i+1]=point[1];guide.vertices[i+2]=point[2]+z;
+      const point=framePoint(frame,guide.vertices.slice(i,i+3));
+      guide.vertices[i]=point[0];guide.vertices[i+1]=point[1];guide.vertices[i+2]=point[2];
     }
     mesh.vertices.push(...guide.vertices);
   }
@@ -343,6 +355,32 @@ export function createRenderer(canvas, surfaces) {
   const projectionEyeLocation = location('projectionEye');
   const sceneProjectionEyeLocation = location('sceneProjectionEye');
   const sceneRotationLocation = location('sceneRotation');
+  const scanActiveLocation=location('scanActive');
+  const drawSplats=createSplatRenderer(gl);
+  const cubeSize=256,cubeTexture=gl.createTexture(),cubeFramebuffer=gl.createFramebuffer();
+  const cubeDepth=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,cubeDepth);
+  gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,cubeSize,cubeSize);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_CUBE_MAP,cubeTexture);
+  for(let side=0;side<6;side++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+side,0,gl.RGBA,cubeSize,cubeSize,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  for(const param of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_CUBE_MAP,param,gl.CLAMP_TO_EDGE);
+  gl.uniform1i(location('scanEnvironment'),0);
+  let environmentCenter;
+  function updateEnvironment(scan,eye){
+    if(environmentCenter&&Math.hypot(...eye.map((v,i)=>v-environmentCenter[i]))<.04)return;
+    environmentCenter=[...eye];
+    gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,cubeFramebuffer);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,cubeDepth);
+    const axes=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    const ups=[[0,-1,0],[0,-1,0],[0,0,1],[0,0,-1],[0,-1,0],[0,-1,0]];
+    for(let side=0;side<6;side++){
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X+side,cubeTexture,0);
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('스캔 투영 버퍼 오류');
+      gl.viewport(0,0,cubeSize,cubeSize);gl.clearColor(.94,.95,.98,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      drawSplats(scan,viewProjection(eye,add(eye,axes[side]),1,Math.PI/2,0,ups[side]),cubeSize,cubeSize);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(program);gl.enable(gl.SCISSOR_TEST);
+  }
   function updateSceneUniforms() {
     gl.uniform1i(location('shapeCount'), shapes.length);
     const bounds = new Float32Array(64), colors = new Float32Array(64), data = new Float32Array(32);
@@ -428,6 +466,7 @@ export function createRenderer(canvas, surfaces) {
   }
 
   return function render(state, coarse, fine) {
+    gl.useProgram(program);
     const page = canvas.getBoundingClientRect();
     const pixelRatio = Math.min(devicePixelRatio, 1.5);
     const w = Math.round(page.width * pixelRatio);
@@ -438,12 +477,15 @@ export function createRenderer(canvas, surfaces) {
       canvas.height = h;
     }
     const observer = state.camera === 'eye';
-    const rigHeading=caveHeading(state),angle=rigHeading-Math.PI,c=Math.cos(angle),s=Math.sin(angle);
-    const eyes = getEyePositions(state.avatar, state.headPosition, state.correction,rigHeading);
+    const rigHeading=caveHeading(state),frame=viewFrame(state);
+    const eyes = frame;
+    const scan=state.scene==='digital-twin'?digitalTwin():null;
+    if(scan)updateEnvironment(scan,eyes.sceneProjection);else environmentCenter=null;
+    gl.uniform1i(scanActiveLocation,scan?1:0);
     const heading=playerHeading(state);
-    const worldKey = [state.avatar, state.camera, state.scene, heading,rigHeading].join();
+    const worldKey = [state.avatar, state.camera, state.scene, heading,frame.rotation].join();
     if (lastWorld !== worldKey) {
-      upload(buffers.world, drawWorld(state.avatar, !observer, heading,rigHeading));
+      upload(buffers.world, drawWorld(state.avatar, !observer, heading,rigHeading,frame,!!scan));
       updateSceneUniforms();
       lastWorld = worldKey;
     }
@@ -454,8 +496,9 @@ export function createRenderer(canvas, surfaces) {
     }
     gl.uniform3fv(projectionEyeLocation, eyes.projection);
     gl.uniform3fv(sceneProjectionEyeLocation, eyes.sceneProjection);
-    gl.uniformMatrix3fv(sceneRotationLocation,false,new Float32Array([c,0,-s,0,1,0,s,0,c]));
-    const angles = state.headAngles;
+    gl.uniformMatrix3fv(sceneRotationLocation,false,new Float32Array(frame.rotation));
+    canvas.dataset.viewFrame=JSON.stringify(frame.rotation);canvas.dataset.activeScene=state.scene;
+    canvas.dataset.splats=String(scan?.meta.points??0);
     gl.disable(gl.SCISSOR_TEST);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -466,7 +509,9 @@ export function createRenderer(canvas, surfaces) {
       const { yaw, elevation, zoom } = controls.orbit;
       const direction = cameraDirection(yaw, elevation);
       const look = controls.look;
-      const gaze = cameraDirection(look.yaw + (name==='world'?angles.yaw:0), clamp(look.elevation + angles.pitch, -1.50, 1.50));
+      // The proxy displays head rotation in its image. Applying it to the local
+      // CAVE preview camera as well would rotate the head twice.
+      const gaze = name==='world'?transformDirection(frame.rotation,[0,0,-1]):cameraDirection(look.yaw,look.elevation);
       const fov = observer ? 2 * Math.atan(Math.tan(1.48 / 2) * look.zoom) : 0.69;
       const rect = surface.getBoundingClientRect();
       const sx = Math.round((rect.left - page.left) * pixelRatio);
@@ -486,8 +531,11 @@ export function createRenderer(canvas, surfaces) {
       const distance = (name === 'world' ? 5.7 : 5.1) * zoom * Math.max(1, 1.08 / aspect);
       const from = observer ? (name === 'world' ? eyes.sceneViewer : eyes.viewer) : add(anchor, scale(direction, distance));
       const target = observer ? add(from, gaze) : anchor;
-      gl.uniformMatrix4fv(matrixLocation, false, viewProjection(from, target, aspect, fov, observer ? angles.roll : 0));
+      const vertical=observer&&name==='world'?transformDirection(frame.rotation,[0,1,0]):[0,1,0];
+      const matrix=viewProjection(from,target,aspect,fov,0,vertical);
+      gl.uniformMatrix4fv(matrixLocation, false, matrix);
       drawGeometry(buffers[name]);
+      if(name==='world'&&scan){drawSplats(scan,matrix,sw,sh);gl.useProgram(program);}
       if (name === 'fine') {
         for (const { geometry, count } of fineWalls) {
           gl.bindVertexArray(geometry.vao);

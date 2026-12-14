@@ -1,4 +1,6 @@
 * text=auto eol=lf
+*.gsbin binary
+*.bin binary
 *.png binary
 *.glb binary
 *.jpg binary

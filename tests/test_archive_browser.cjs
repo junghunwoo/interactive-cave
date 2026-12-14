@@ -39,7 +39,7 @@ const sceneRotation=page=>page.evaluate(()=>{const gl=document.getElementById('r
    assert.equal(await page.locator('#views > .view').count(),4);
    assert.deepEqual(await page.locator('#views > .view h2').allTextContents(),['가상 공간','하드웨어 모니터 2×2','고해상도 CAVE 30×30','머리 자세 IMU']);
    assert.equal(await page.locator('#archive-start,#archive-stop,[data-preset],[data-scene="cubes"],[data-face-view="side"]').count(),0);
-   assert.equal(await page.locator('[data-scene]').count(),2);assert(await page.locator('[data-scene="digital-twin"]').isDisabled());
+   assert.equal(await page.locator('[data-scene]').count(),2);assert(!(await page.locator('[data-scene="digital-twin"]').isDisabled()));
    assert.equal(await page.locator('[data-face-view="front"]').getAttribute('aria-pressed'),'true');
    for(const id of ['pose-calibration','sensor-age','sensor-remaining','pose-device','pose-invalid'])assert.equal(await page.locator('#'+id).evaluate(e=>!!e.closest('.browser-setup')),true);
    for(const id of ['head-yaw','head-pitch','head-roll','eye-x','eye-y','eye-z'])assert.equal(await page.locator('#'+id).evaluate(e=>!!e.closest('.face-card')),true);

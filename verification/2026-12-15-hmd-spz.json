@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-15",
+  "build": "20261215-hmd-sasaek-v6",
+  "firmwareChanged": false,
+  "boardAccessed": false,
+  "checks": {
+    "archiveRelativePathsAndSourceBuild": "passed",
+    "existingProceduralSceneAndMovement": "passed",
+    "standaloneAndModularOfflineBrowser": "passed",
+    "mockBrowserUsbMqttRoundtripAndSevenStopCases": "passed",
+    "HmdYawPitchRollAndMixedQuaternionComposition": "passed",
+    "rotationAboutEyeWithoutInventingTranslation": "passed",
+    "allThreeAxesChangeActualPanelSampling": "passed",
+    "gaussianAssetSha256AndSizes": "passed",
+    "modularAssetPathsAndBadAssetFallbackThenRetry": "passed",
+    "browserGaussianLoadingNearObjectAndSceneReturn": "passed"
+  },
+  "scan": {
+    "creator": "준형 학생",
+    "location": "교내 사색의 광장",
+    "originalPoints": 5397300,
+    "pilotPoints": 210000,
+    "pilotDataBytes": 10167472,
+    "start": [0, 0],
+    "originalStartRUB": [18, -2.015, 0],
+    "cpuPathSamplesAccepted": 454,
+    "cpuPathSamplesBlocked": 121,
+    "cpuPathSamplesWithContact": 31,
+    "maximumObservedRawTargetStepMm": 30,
+    "maximumFilteredStepAt50msMm": 1,
+    "browserNearObjectEnd": [2.24, 0.01],
+    "browserPageErrors": [],
+    "usbRequests": 0,
+    "brokerConnections": 0,
+    "hardwareOutputLockedInPilot": true
+  },
+  "limits": [
+    "Original scan metric scale and exact ground surface remain unverified",
+    "Only a restricted paving region was tested; this is not whole-campus collision verification",
+    "Density distance field is a contact proxy, not a watertight measured mesh",
+    "SH0 regional LOD differs from full source appearance; close splats may blur or reveal gaps",
+    "No physical validation of this HMD/SPZ web change was performed"
+  ]
+}

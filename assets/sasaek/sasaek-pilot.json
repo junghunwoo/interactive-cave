@@ -1,0 +1,73 @@
+{
+  "schema": "ipc.cave.splat-pilot.v1",
+  "source": "사색의광장.spz",
+  "creator": "준형 학생",
+  "location": "교내 사색의 광장",
+  "originalBytes": 196292295,
+  "originalSHA256": "90a050ba88ce95aee70be68b7932f30281e4d1309ede15facf3083c28b47b4c8",
+  "originalPoints": 5397300,
+  "points": 210000,
+  "appearance": "anisotropic Gaussian, SH0 only, 0.05 scan-unit LOD",
+  "originalOriginRUB": [
+    18.0,
+    -2.015000104904175,
+    0.0
+  ],
+  "units": "original scan units; metric scale unverified",
+  "spawn": [
+    0,
+    0
+  ],
+  "heading": -1.5707963267948966,
+  "visualBounds": [
+    [
+      -17,
+      -0.65,
+      -18
+    ],
+    [
+      17,
+      9,
+      18
+    ]
+  ],
+  "walkBounds": [
+    [
+      -5,
+      -6
+    ],
+    [
+      3.5,
+      6
+    ]
+  ],
+  "grid": {
+    "cell": 0.16,
+    "low": [
+      -9.0,
+      -0.3199999928474426,
+      -9.0
+    ],
+    "dims": [
+      114,
+      34,
+      114
+    ],
+    "solidCells": 2869,
+    "minOpacity": 0.43137254901960786,
+    "maxSigma": 0.22,
+    "minCellPoints": 2,
+    "minNeighborhoodPoints": 12,
+    "minComponentCells": 10
+  },
+  "renderFile": "sasaek-pilot.gsbin",
+  "collisionFile": "sasaek-collision.bin",
+  "sasaek-pilot.gsbin": {
+    "bytes": 8400016,
+    "sha256": "7990f56c78c5acaa896708af276556ac54a4526e55d90a707281389bbcea492c"
+  },
+  "sasaek-collision.bin": {
+    "bytes": 1767456,
+    "sha256": "46e4758601b2fa8672d444d6a1af4974dfd786676f9e3d284b8a76dd4884a2fc"
+  }
+}

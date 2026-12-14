@@ -1,6 +1,6 @@
 import {
   canStand, clamp, coarseResolution, commandTopic, fineResolution, makeCommand, makeLayout, maxStroke, presets,
-  sampleLayout, selectScene, movementOffset, caveHeading,
+  sampleLayout, selectScene, movementOffset,
 } from './model.mjs';
 import { hardwareTopic, hardwareStatusTopic, hardwareStatusSchema, channelForTile, pulseForTarget, makeHardwareCommand } from './hardware.mjs';
 import { createRenderer } from './renderer.mjs';
@@ -8,6 +8,8 @@ import { openMqtt, readSimulationAck } from './mqtt.mjs';
 import { createSensorUI } from './sensor-ui.mjs';
 import { displayAngleSigns } from './pose.mjs';
 import { BrowserBridge } from './browser-bridge.mjs';
+import { viewFrame } from './view-frame.mjs';
+import { digitalTwin, loadDigitalTwin, canWalkScan, sampleScan, ScanTargetFilter } from './digital-twin.mjs';
 
 const byId = id => document.getElementById(id);
 const surfaces = [...document.querySelectorAll('[data-view]')];
@@ -41,6 +43,8 @@ let sensorUI;
 let coarse;
 let fine;
 let targetKey='';
+let rawCoarse,rawFine,sceneRequest=0;
+const coarseFilter=new ScanTargetFilter(),fineFilter=new ScanTargetFilter();
 let render;
 let frame = 0;
 let lastFrame = 0;
@@ -71,11 +75,19 @@ function showCommand(command) {
   return json;
 }
 
-function updateTargets() {
-  const heading=caveHeading(state);
-  targetKey=[state.avatar,heading,state.scene].join();
-  coarse = sampleLayout(coarseLayout, state.avatar,heading);
-  fine = sampleLayout(fineLayout, state.avatar,heading);
+function targetSignature(){return [state.avatar,viewFrame(state).rotation,state.scene].join();}
+function updateTargets(now=performance.now()) {
+  const frame=viewFrame(state),signature=targetSignature();
+  if(targetKey!==signature){
+    targetKey=signature;
+    if(state.scene==='digital-twin'){
+      rawCoarse=sampleScan(coarseLayout,frame);rawFine=sampleScan(fineLayout,frame);
+    }else{
+      rawCoarse=sampleLayout(coarseLayout,state.avatar,frame);rawFine=sampleLayout(fineLayout,state.avatar,frame);
+    }
+  }
+  coarse=state.scene==='digital-twin'?coarseFilter.step(rawCoarse,now):rawCoarse;
+  fine=state.scene==='digital-twin'?fineFilter.step(rawFine,now):rawFine;
   coarse.forEach((tile, index) => {
     const { id, targetMm } = tile;
     const value = targetMm.toFixed(1);
@@ -94,8 +106,9 @@ function updateButtons(buttons, property, value) {
 
 function move(dx, dz) {
   const [x, z] = state.avatar;
-  const nextX = canStand(x + dx, z) ? x + dx : x;
-  const nextZ = canStand(nextX, z + dz) ? z + dz : z;
+  const canMove=state.scene==='digital-twin'?canWalkScan:canStand;
+  const nextX = canMove(x + dx, z) ? x + dx : x;
+  const nextZ = canMove(nextX, z + dz) ? z + dz : z;
   if (nextX === x && nextZ === z) return;
   state.avatar = [nextX, nextZ];
   updateTargets();
@@ -117,20 +130,38 @@ function draw(time) {
   } else {
     lastFrame = 0;
   }
-  if(targetKey!==[state.avatar,caveHeading(state),state.scene].join())updateTargets();
+  if(targetKey!==targetSignature()||(state.scene==='digital-twin'&&(coarseFilter.moving||fineFilter.moving)))updateTargets(time);
   render?.(state, coarse, fine);
   sensorUI?.renderManual(state.headAngles);
-  if (keys.size) requestRender();
+  if (keys.size||(state.scene==='digital-twin'&&(coarseFilter.moving||fineFilter.moving))) requestRender();
 }
 
 function requestRender() {
   if (!frame) frame = requestAnimationFrame(draw);
 }
 
-for (const button of document.querySelectorAll('[data-scene]')) button.addEventListener('click', () => {
+for (const button of document.querySelectorAll('[data-scene]')) button.addEventListener('click', async () => {
   if(button.disabled)return;
-  state.scene = button.dataset.scene; selectScene(state.scene);
-  state.avatar = [...presets.cylinder];
+  const request=++sceneRequest,name=button.dataset.scene;
+  stopHardware('장면 변경 · 출력 OFF');byId('hardware-arm').disabled=true;
+  if(name==='digital-twin'){
+    byId('scene-status').textContent='사색의 광장 불러오는 중…';button.setAttribute('aria-busy','true');
+    try{await loadDigitalTwin(new URL(button.dataset.assets,document.baseURI));}
+    catch(error){if(request===sceneRequest)byId('scene-status').textContent=error.message+' · 기존 맵을 계속 사용합니다';return;}
+    finally{button.removeAttribute('aria-busy');}
+    if(request!==sceneRequest)return;
+    state.scene=name;state.avatar=[...digitalTwin().meta.spawn];
+    const heading=digitalTwin().meta.heading;
+    state.viewCameras.world.look={yaw:heading,elevation:0,zoom:1};
+    state.viewCameras.world.orbit={yaw:heading-Math.PI,elevation:.44,zoom:1};
+    byId('scene-status').textContent='사색의 광장 · 분수 옆 보도 시험 구역';
+    byId('hardware-status').textContent='SPZ 시험 모드 · 실물 출력 잠금';
+    byId('hardware-arm').title='점군 축척·접촉 형상은 아직 실기기에서 검증하지 않았습니다.';
+  }else{
+    state.scene='original';selectScene('original');state.avatar=[...presets.cylinder];
+    byId('scene-status').textContent='';byId('hardware-arm').title='';
+  }
+  targetKey='';coarseFilter.reset();fineFilter.reset();
   updateButtons([...document.querySelectorAll('[data-scene]')], 'scene', state.scene);
   updateTargets(); requestRender();
 });
@@ -177,9 +208,11 @@ for (const slider of poseInputs) {
 }
 
 byId('reset').addEventListener('click', () => {
+  ++sceneRequest;stopHardware('초기화 · 출력 OFF');byId('scene-status').textContent='';
   byId('sensor-manual').click();
   document.querySelector('[data-face-view="front"]').click();
   state = initialState();
+  targetKey='';coarseFilter.reset();fineFilter.reset();
   selectScene('original');
   document.exitPointerLock?.();
   updateButtons([...document.querySelectorAll('[data-scene]')], 'scene', 'original');
@@ -302,9 +335,10 @@ function receiveHardware(payload) {
   hardwareLastSequence=p.sequence;hardwareState=p;hardwareReceivedAt=performance.now();
   if(hardwareRequested&&p.armed===false&&p.armId===hardwareArmId)stopHardware('보드가 실물 출력을 중단했습니다 · '+(p.reason??''));
   const ready=p.state==='tracking'&&p.pcaOk===true;
-  byId('hardware-arm').disabled=!ready||!connection?.connected;
+  byId('hardware-arm').disabled=!ready||!connection?.connected||state.scene!=='original';
   byId('hardware-arm').textContent=hardwareRequested?'실물 출력 중':'실물 출력 켜기';
   byId('hardware-status').textContent=`${p.armed?'출력 중':'출력 OFF'} · ${p.state} · 남은 ${Math.max(0,Math.ceil((300000-p.elapsedMs)/1000))}초`;
+  if(state.scene==='digital-twin')byId('hardware-status').textContent='SPZ 시험 모드 · 실물 출력 잠금';
   byId('hardware-actual').textContent=p.channelsUs.map((us,ch)=>`CH${ch}: ${us==null?'OFF':us+'µs'}`).join(' / ');
   byId('live-badge').textContent=p.armed?'PCA 명령 적용':'PCA 연결 · OFF';
   if(p.state==='stopped'||p.state==='error'){
@@ -313,7 +347,7 @@ function receiveHardware(payload) {
 }
 byId('hardware-arm').addEventListener('click',()=>{
   if(hardwareRequested){stopHardware();return;}
-  if(!hardwareState||hardwareState.state!=='tracking'||performance.now()-hardwareReceivedAt>2000||!connection?.connected)return;
+  if(state.scene!=='original'||!hardwareState||hardwareState.state!=='tracking'||performance.now()-hardwareReceivedAt>2000||!connection?.connected)return;
   hardwareArmId=crypto.randomUUID?.()??String(Date.now());hardwareRequested=true;
   if(!publishHardware('ARM'))stopHardware('연결을 확인해 주세요');
   else{byId('hardware-arm').textContent='실물 출력 중';byId('hardware-status').textContent='보드의 출력 승인 대기';}

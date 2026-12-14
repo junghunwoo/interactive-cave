@@ -12,6 +12,8 @@ const server=http.createServer((req,res)=>{
 const position=page=>page.locator('#avatar-pos').textContent().then(t=>t.match(/-?\d+\.\d+/g).map(Number));
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
 async function capture(page,name){const cdp=await page.context().newCDPSession(page);const shot=await cdp.send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});fs.writeFileSync(path.join(root,'.test-results',name+'.png'),Buffer.from(shot.data,'base64'));await cdp.detach();}
+async function monitorImage(page){const rect=await page.locator('[data-view="monitor"]').boundingBox(),cdp=await page.context().newCDPSession(page);const shot=await cdp.send('Page.captureScreenshot',{format:'png',clip:{x:rect.x,y:rect.y,width:rect.width,height:rect.height,scale:1}});await cdp.detach();return shot.data;}
+const sceneRotation=page=>page.evaluate(()=>{const gl=document.getElementById('renderer').getContext('webgl2'),p=gl.getParameter(gl.CURRENT_PROGRAM);return Array.from(gl.getUniform(p,gl.getUniformLocation(p,'sceneRotation')));});
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -32,6 +34,8 @@ async function capture(page,name){const cdp=await page.context().newCDPSession(p
    await page.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
    await page.goto(base+entry);await page.clock.runFor(100);
    assert(!(await page.locator('#error').isVisible()),errors.join('\n'));
+   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor),'rgb(255, 255, 255)');
+   assert.equal(await page.locator('[data-camera="overview"]').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(190, 196, 232)');
    assert.equal(await page.locator('#views > .view').count(),4);
    assert.deepEqual(await page.locator('#views > .view h2').allTextContents(),['가상 공간','하드웨어 모니터 2×2','고해상도 CAVE 30×30','머리 자세 IMU']);
    assert.equal(await page.locator('#archive-start,#archive-stop,[data-preset],[data-scene="cubes"],[data-face-view="side"]').count(),0);
@@ -51,28 +55,44 @@ async function capture(page,name){const cdp=await page.context().newCDPSession(p
    const before=await position(page),channels=await page.locator('.channel').allTextContents();
    await page.locator('[data-move="1,0"]').click({force:true});await page.clock.runFor(100);const after=await position(page);
    assert(dot(after.map((v,i)=>v-before[i]),[Math.cos(.62),-Math.sin(.62)])>.12);
-   assert.notDeepEqual(await page.locator('.channel').allTextContents(),channels);
+   assert.equal(await page.locator('.channel').count(),4);
    await page.locator('[data-move="-1,0"]').click({force:true});await page.clock.runFor(100);
    await page.keyboard.down('KeyD');await page.clock.runFor(250);await page.keyboard.up('KeyD');await page.clock.runFor(50);
    const right=await position(page);assert(dot(right.map((v,i)=>v-before[i]),[Math.cos(.62),-Math.sin(.62)])>.15);
    await page.locator('#reset').click({force:true});await page.clock.runFor(100);
+   const initialMonitor=await monitorImage(page);
    const surface=page.locator('[data-view="world"]');await surface.click({force:true,position:{x:60,y:60}});await page.clock.runFor(100);
    assert.equal(await page.evaluate(()=>document.pointerLockElement?.dataset.view),'world');
    await page.evaluate(()=>document.dispatchEvent(new MouseEvent('mousemove',{movementX:-200,movementY:0})));await page.clock.runFor(100);
    const facing=await page.evaluate(()=>{
-    const v=window.__worldVertices,points=[];let lineVertices=0;
+    const v=window.__worldVertices,points=[],guide=[];let lineVertices=0;
     for(let i=0;i<v.length;i+=7){
      const matches=(rgb)=>[.82,.65,.72,.75,1,.49].some(s=>rgb.every((c,j)=>Math.abs(v[i+3+j]-c*s)<1e-5));
      if(matches([.92,.77,.58]))points.push([v[i],v[i+2]]);
-     if(matches([.66,.88,.47]))lineVertices++;
+     if(matches([.43,.49,.76])){lineVertices++;guide.push([v[i],v[i+2]]);}
     }
-    return {nose:points.reduce((a,p)=>a.map((v,j)=>v+p[j]/points.length),[0,0]),count:points.length,lineVertices};
+    return {nose:points.reduce((a,p)=>a.map((v,j)=>v+p[j]/points.length),[0,0]),guide:guide.reduce((a,p)=>a.map((v,j)=>v+p[j]/guide.length),[0,0]),count:points.length,lineVertices};
    });
    assert(facing.count>0);const avatar=await position(page),forward=facing.nose.map((v,i)=>v-avatar[i]);
    assert(dot(forward,[-Math.sin(1.12),-Math.cos(1.12)])/Math.hypot(...forward)>.99,'Player must face away from the world camera');
    assert.equal(facing.lineVertices,36,'Only one sampling wall guide');
+   assert(Math.hypot(facing.guide[0]-avatar[0]+Math.sin(1.12)*.96,facing.guide[1]-avatar[1]+Math.cos(1.12)*.96)<.02,'Guide follows view direction');
+   const rotation=await sceneRotation(page),expected=[Math.cos(1.12),0,-Math.sin(1.12),0,1,0,Math.sin(1.12),0,Math.cos(1.12)];
+   assert(rotation.every((v,i)=>Math.abs(v-expected[i])<1e-5),'Projected panel image uses the same rotated frame');
+   assert.notEqual(await monitorImage(page),initialMonitor,'Monitor must update when camera turns without player movement');
+   if(entry==='index.html'){
+    await page.evaluate(()=>document.dispatchEvent(new MouseEvent('mousemove',{movementX:-350,movementY:0})));await page.clock.runFor(100);
+    await capture(page,'view-ramp-follow');
+    await page.evaluate(()=>{for(let i=0;i<7;i++)document.querySelector('[data-move="0,-1"]').click();});await page.clock.runFor(100);
+    assert((await page.locator('.channel').allTextContents()).some(t=>Number(t.match(/[\d.]+/)[0])>0),'Approaching the viewed ramp must create panel displacement');
+    await capture(page,'view-ramp-near');
+   }
    await page.keyboard.press('Escape');await page.clock.runFor(100);assert.equal(await page.evaluate(()=>document.pointerLockElement),null);
    await page.locator('[data-camera="eye"]').click({force:true});await page.clock.runFor(100);
+   assert((await sceneRotation(page)).every((v,i)=>Math.abs(v-[1,0,0,0,1,0,0,0,1][i])<1e-5));
+   await page.locator('#head-yaw').evaluate(e=>{e.value='20';e.dispatchEvent(new Event('input',{bubbles:true}));});await page.clock.runFor(100);
+   assert(Math.abs((await sceneRotation(page))[6]-Math.sin(20*Math.PI/180))<1e-5,'IMU/manual head yaw also updates the scene frame');
+   await page.locator('#sensor-neutral').click({force:true});await page.clock.runFor(100);
    const eyeBefore=await position(page);await page.locator('[data-move="1,0"]').click({force:true});await page.clock.runFor(100);const eyeAfter=await position(page);assert(eyeAfter[0]>eyeBefore[0]);
    await page.locator('#reset').click({force:true});await page.clock.runFor(100);
    await page.evaluate(()=>{for(let i=0;i<30;i++)document.querySelector('[data-move="1,0"]').click();});await page.clock.runFor(100);
@@ -84,7 +104,7 @@ async function capture(page,name){const cdp=await page.context().newCDPSession(p
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await capture(page,'workspace-mobile');
    }
    await page.addScriptTag({url:new URL('./assets/vendor/mqtt-5.16.0.min.js',base+entry).href});assert.equal(await page.evaluate(()=>typeof mqtt.connect),'function');
-   cases.push({entry,fourViews:true,manualDefault:true,noAutoRotation:true,headControlsInCard:true,connectionMonitoringTogether:true,movementSigns:true,playerFacesAwayFromCamera:true,singleWallGuide:true,noInvisibleBoundary:true});await page.close();
+   cases.push({entry,fourViews:true,manualDefault:true,noAutoRotation:true,headControlsInCard:true,connectionMonitoringTogether:true,movementSigns:true,playerFacesAwayFromCamera:true,singleWallGuide:true,noInvisibleBoundary:true,guideFollowsCamera:true,projectedImageFollowsCamera:true,headYawUpdatesSceneFrame:true,whiteAndBEC4E8:true});await page.close();
   }
   assert.deepEqual(errors,[]);fs.writeFileSync(path.join(root,'.test-results/archive-browser.json'),JSON.stringify({external_network_blocked:true,cases,USB_requests:0,broker_connections:0,pageErrors:errors},null,2));
   console.log('Standalone and modular four-view UI passed: manual offline mode, layout, signed controls, movement, player rotation, one wall guide, no invisible boundary and relative assets.');

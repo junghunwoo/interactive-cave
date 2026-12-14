@@ -88,12 +88,12 @@ export function createFaceRenderer(canvas) {
   function draw(q){
     const rect=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio,1.5),w=Math.round(rect.width*ratio),h=Math.round(rect.height*ratio);if(!w||!h)return;
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-    gl.viewport(0,0,w,h);gl.clearColor(.925,.94,.94,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.viewport(0,0,w,h);gl.clearColor(.97,.975,.99,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(program);
     gl.uniform4fv(qLoc,q);gl.uniform1f(aLoc,w/h);gl.uniform2f(camLoc,view==='front'?0:.55,view==='iso'?-.04:0);
-    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);drawPart(head,gl.TRIANGLES,[.88,.90,.90]);gl.disable(gl.POLYGON_OFFSET_FILL);
-    if(showWire){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);drawPart(wire,gl.LINES,[.18,.25,.26],.24,true);gl.depthMask(true);gl.disable(gl.BLEND);}
-    drawPart(glasses,gl.TRIANGLES,[.13,.25,.24]);
+    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);drawPart(head,gl.TRIANGLES,[.85,.87,.94]);gl.disable(gl.POLYGON_OFFSET_FILL);
+    if(showWire){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);drawPart(wire,gl.LINES,[.31,.34,.47],.24,true);gl.depthMask(true);gl.disable(gl.BLEND);}
+    drawPart(glasses,gl.TRIANGLES,[.22,.25,.39]);
   }
   return {draw,setView(value){view=value;},setWire(value){showWire=value;}};
 }

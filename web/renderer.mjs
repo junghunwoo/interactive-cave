@@ -1,4 +1,4 @@
-import { clamp, coarseResolution, floor, getEyePositions, height, shapes, wall, width, worldPerMm, playerHeading } from './model.mjs';
+import { clamp, coarseResolution, floor, getEyePositions, height, shapes, wall, width, worldPerMm, playerHeading, caveHeading, rotateToScene } from './model.mjs';
 
 const vertexSource = `#version 300 es
 in vec3 position;
@@ -19,6 +19,7 @@ in vec3 point;
 in vec4 color;
 uniform vec3 projectionEye;
 uniform vec3 sceneProjectionEye;
+uniform mat3 sceneRotation;
 uniform vec4 shapeBounds[16];
 uniform vec4 shapeColor[16];
 uniform vec2 shapeData[16];
@@ -27,7 +28,7 @@ out vec4 pixel;
 
 vec3 ground(vec3 p, vec3 base) {
   vec2 grid = abs(fract(p.xz * 2.0 - 0.5) - 0.5) / max(fwidth(p.xz * 2.0), vec2(0.001));
-  return base + vec3(0.075) * (1.0 - min(min(grid.x, grid.y), 1.0));
+  return base - vec3(0.045) * (1.0 - min(min(grid.x, grid.y), 1.0));
 }
 
 vec2 slab(vec3 origin, vec3 direction, vec3 low, vec3 high) {
@@ -47,10 +48,10 @@ vec2 slab(vec3 origin, vec3 direction, vec3 low, vec3 high) {
 
 vec3 projectScene(vec3 origin, vec3 direction) {
   float nearest = 100.0;
-  vec3 shade = mix(vec3(0.22, 0.34, 0.36), vec3(0.54, 0.71, 0.70), max(direction.y, 0.0));
+  vec3 shade = mix(vec3(0.90, 0.92, 0.98), vec3(0.99, 0.99, 1.0), max(direction.y, 0.0));
   if (direction.y < -0.0001) {
     nearest = min(100.0, -origin.y / direction.y);
-    shade = ground(origin + direction * nearest, vec3(0.29, 0.38, 0.35));
+    shade = ground(origin + direction * nearest, vec3(0.91, 0.92, 0.96));
   }
   for (int i = 0; i < 16; i++) {
     if (i >= shapeCount) break;
@@ -124,7 +125,7 @@ vec3 projectScene(vec3 origin, vec3 direction) {
 void main() {
   vec3 shade = color.rgb;
   if (color.a > 1.5) shade = ground(point, shade);
-  else if (color.a > 0.5) shade = projectScene(sceneProjectionEye, normalize(point - projectionEye));
+  else if (color.a > 0.5) shade = projectScene(sceneProjectionEye, sceneRotation * normalize(point - projectionEye));
   pixel = vec4(shade, 1.0);
 }`;
 
@@ -200,9 +201,9 @@ class Mesh {
   }
 }
 
-function drawWorld(avatar, showAvatar, heading) {
+function drawWorld(avatar, showAvatar, heading, rigHeading) {
   const mesh = new Mesh();
-  mesh.quad([-100, 0, -100], [100, 0, -100], [100, 0, 100], [-100, 0, 100], [0.20, 0.27, 0.25, 2]);
+  mesh.quad([-100, 0, -100], [100, 0, -100], [100, 0, 100], [-100, 0, 100], [0.91, 0.92, 0.96, 2]);
   for (const shape of shapes) {
     const [x, z] = shape.center;
     const [dx, dz] = shape.half;
@@ -224,8 +225,8 @@ function drawWorld(avatar, showAvatar, heading) {
   if (showAvatar) {
     const [x, z] = avatar;
     const body = new Mesh();
-    const bright = [0.80, 0.98, 0.58];
-    const ink = [0.25, 0.34, 0.30];
+    const bright = [190/255,196/255,232/255];
+    const ink = [0.28, 0.30, 0.43];
     body.box([0, 0.94, 0], [0.30, 0.53, 0.21], bright);
     body.box([0, 1.39, 0], [0.23, 0.24, 0.23], [0.96, 0.85, 0.65]);
     body.box([0, 1.53, 0], [0.26, 0.08, 0.30], ink);
@@ -242,8 +243,13 @@ function drawWorld(avatar, showAvatar, heading) {
       body.vertices[i]=x+c*px+s*pz;body.vertices[i+2]=z-s*px+c*pz;
     }
     mesh.vertices.push(...body.vertices);
-    const line = [0.66, 0.88, 0.47];
-    mesh.box([x, 0.022, z - wall], [width, 0.024, 0.034], line);
+    const guide=new Mesh();
+    guide.box([0,0.022,-wall],[width,.024,.034],[.43,.49,.76]);
+    for(let i=0;i<guide.vertices.length;i+=7){
+      const point=rotateToScene(guide.vertices.slice(i,i+3),rigHeading);
+      guide.vertices[i]=point[0]+x;guide.vertices[i+1]=point[1];guide.vertices[i+2]=point[2]+z;
+    }
+    mesh.vertices.push(...guide.vertices);
   }
   return mesh.vertices;
 }
@@ -270,17 +276,17 @@ function addPanel(mesh, tile, depth, thickness, projected) {
   mesh.box(
     setOnWall(tile.wallIndex, tile.tangent, tile.y, depth * worldPerMm - thickness / 2),
     size,
-    projected ? [0.39, 0.55, 0.45] : [0.48, 0.57, 0.53],
+    projected ? [0.83, 0.85, 0.94] : [0.78, 0.81, 0.90],
   );
   if (projected) mesh.quad(...panelCorners(tile, depth + 0.10), [0, 0, 0, 1]);
 }
 
 function drawCave(tiles, projected, sides = [0,1], frameRows = coarseResolution) {
   const mesh = new Mesh();
-  const teal = [0.28, 0.40, 0.37];
-  const metal = [0.48, 0.57, 0.53];
-  mesh.box([0, -0.05, 0], [2.48, 0.12, 2.48], [0.24, 0.31, 0.28]);
-  mesh.quad([-1.14, 0.011, -1.14], [1.14, 0.011, -1.14], [1.14, 0.011, 1.14], [-1.14, 0.011, 1.14], [0.26, 0.34, 0.30, 2]);
+  const teal = [190/255,196/255,232/255];
+  const metal = [0.60, 0.64, 0.77];
+  mesh.box([0, -0.05, 0], [2.48, 0.12, 2.48], [0.76, 0.79, 0.88]);
+  mesh.quad([-1.14, 0.011, -1.14], [1.14, 0.011, -1.14], [1.14, 0.011, 1.14], [-1.14, 0.011, 1.14], [0.91, 0.92, 0.96, 2]);
   for (const side of sides) {
     for (const x of [-wall, wall]) {
       mesh.box(setOnWall(side, x, floor + height / 2, -0.24), [0.075, height + 0.14, 0.075], metal);
@@ -293,7 +299,7 @@ function drawCave(tiles, projected, sides = [0,1], frameRows = coarseResolution)
   for (const tile of tiles) {
     const depth = projected ? tile.targetMm : 0;
     const extension = depth * worldPerMm;
-    mesh.box(setOnWall(tile.wallIndex, tile.tangent, tile.y, -0.24), [0.20, 0.23, 0.20], [0.24, 0.39, 0.35]);
+    mesh.box(setOnWall(tile.wallIndex, tile.tangent, tile.y, -0.24), [0.20, 0.23, 0.20], [0.61, 0.65, 0.80]);
     const shaft = [0.049, 0.049, 0.049];
     shaft[tile.wallIndex === 0 ? 2 : 0] = extension + 0.19;
     mesh.box(setOnWall(tile.wallIndex, tile.tangent, tile.y, (extension - 0.19) / 2), shaft, metal);
@@ -311,10 +317,10 @@ function compile(gl, source, type) {
 }
 
 const background = {
-  world: [0.115, 0.19, 0.177],
-  coarse: [0.115, 0.17, 0.16],
-  fine: [0.111, 0.165, 0.158],
-  monitor: [0.115, 0.149, 0.149],
+  world: [0.94, 0.95, 0.98],
+  coarse: [0.965, 0.97, 0.99],
+  fine: [0.965, 0.97, 0.99],
+  monitor: [0.965, 0.97, 0.99],
 };
 
 export function createRenderer(canvas, surfaces) {
@@ -336,6 +342,7 @@ export function createRenderer(canvas, surfaces) {
   const matrixLocation = location('viewProjection');
   const projectionEyeLocation = location('projectionEye');
   const sceneProjectionEyeLocation = location('sceneProjectionEye');
+  const sceneRotationLocation = location('sceneRotation');
   function updateSceneUniforms() {
     gl.uniform1i(location('shapeCount'), shapes.length);
     const bounds = new Float32Array(64), colors = new Float32Array(64), data = new Float32Array(32);
@@ -380,7 +387,7 @@ export function createRenderer(canvas, surfaces) {
   const buffers = Object.fromEntries(surfaces.map(surface => [surface.dataset.view, createGeometry()]));
   const marker = createGeometry();
   const markerMesh = new Mesh();
-  markerMesh.box([0, 0, 0], [0.065, 0.065, 0.065], [0.84, 0.96, 0.50]);
+  markerMesh.box([0, 0, 0], [0.065, 0.065, 0.065], [0.52, 0.57, 0.83]);
   // A constant attribute gives uninstanced meshes a zero offset. The eye marker uses the same attribute.
   upload(marker, markerMesh.vertices, gl.STATIC_DRAW);
   upload(buffers.fine, drawCave([], true,[0,1],3), gl.STATIC_DRAW);
@@ -431,11 +438,12 @@ export function createRenderer(canvas, surfaces) {
       canvas.height = h;
     }
     const observer = state.camera === 'eye';
-    const eyes = getEyePositions(state.avatar, state.headPosition, state.correction);
+    const rigHeading=caveHeading(state),angle=rigHeading-Math.PI,c=Math.cos(angle),s=Math.sin(angle);
+    const eyes = getEyePositions(state.avatar, state.headPosition, state.correction,rigHeading);
     const heading=playerHeading(state);
-    const worldKey = [state.avatar, state.camera, state.scene, heading].join();
+    const worldKey = [state.avatar, state.camera, state.scene, heading,rigHeading].join();
     if (lastWorld !== worldKey) {
-      upload(buffers.world, drawWorld(state.avatar, !observer, heading));
+      upload(buffers.world, drawWorld(state.avatar, !observer, heading,rigHeading));
       updateSceneUniforms();
       lastWorld = worldKey;
     }
@@ -446,6 +454,7 @@ export function createRenderer(canvas, surfaces) {
     }
     gl.uniform3fv(projectionEyeLocation, eyes.projection);
     gl.uniform3fv(sceneProjectionEyeLocation, eyes.sceneProjection);
+    gl.uniformMatrix3fv(sceneRotationLocation,false,new Float32Array([c,0,-s,0,1,0,s,0,c]));
     const angles = state.headAngles;
     gl.disable(gl.SCISSOR_TEST);
     gl.clearColor(0, 0, 0, 0);
@@ -457,7 +466,7 @@ export function createRenderer(canvas, surfaces) {
       const { yaw, elevation, zoom } = controls.orbit;
       const direction = cameraDirection(yaw, elevation);
       const look = controls.look;
-      const gaze = cameraDirection(look.yaw + angles.yaw, clamp(look.elevation + angles.pitch, -1.50, 1.50));
+      const gaze = cameraDirection(look.yaw + (name==='world'?angles.yaw:0), clamp(look.elevation + angles.pitch, -1.50, 1.50));
       const fov = observer ? 2 * Math.atan(Math.tan(1.48 / 2) * look.zoom) : 0.69;
       const rect = surface.getBoundingClientRect();
       const sx = Math.round((rect.left - page.left) * pixelRatio);

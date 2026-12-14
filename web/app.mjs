@@ -1,6 +1,6 @@
 import {
   canStand, clamp, coarseResolution, commandTopic, fineResolution, makeCommand, makeLayout, maxStroke, presets,
-  sampleLayout, selectScene, movementOffset,
+  sampleLayout, selectScene, movementOffset, caveHeading,
 } from './model.mjs';
 import { hardwareTopic, hardwareStatusTopic, hardwareStatusSchema, channelForTile, pulseForTarget, makeHardwareCommand } from './hardware.mjs';
 import { createRenderer } from './renderer.mjs';
@@ -40,6 +40,7 @@ let state = initialState();
 let sensorUI;
 let coarse;
 let fine;
+let targetKey='';
 let render;
 let frame = 0;
 let lastFrame = 0;
@@ -71,8 +72,10 @@ function showCommand(command) {
 }
 
 function updateTargets() {
-  coarse = sampleLayout(coarseLayout, state.avatar);
-  fine = sampleLayout(fineLayout, state.avatar);
+  const heading=caveHeading(state);
+  targetKey=[state.avatar,heading,state.scene].join();
+  coarse = sampleLayout(coarseLayout, state.avatar,heading);
+  fine = sampleLayout(fineLayout, state.avatar,heading);
   coarse.forEach((tile, index) => {
     const { id, targetMm } = tile;
     const value = targetMm.toFixed(1);
@@ -114,6 +117,7 @@ function draw(time) {
   } else {
     lastFrame = 0;
   }
+  if(targetKey!==[state.avatar,caveHeading(state),state.scene].join())updateTargets();
   render?.(state, coarse, fine);
   sensorUI?.renderManual(state.headAngles);
   if (keys.size) requestRender();

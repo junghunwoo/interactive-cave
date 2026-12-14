@@ -3,28 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101416">
-  <meta name="cave-build" content="20261215-workspace-v4">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="cave-build" content="20261215-view-follow-light-v5">
   <title>Interactive CAVE</title>
   <link rel="icon" href="data:,">
   <style>
-:root{color-scheme:dark;font-family:"Segoe UI","Malgun Gothic",sans-serif;background:#101416;color:#edf1ec;--muted:#9dada6;--line:#303c38;--mint:#baf08a;--panel:#181e20}
+:root{color-scheme:light;font-family:"Segoe UI","Malgun Gothic",sans-serif;background:#ffffff;color:#545454;--muted:#6d7186;--line:#d9ddec;--accent:#bec4e8;--panel:#ffffff}
 *{box-sizing:border-box}body{margin:0}main{max-width:1920px;margin:auto;padding:22px 26px 16px}h1,h2,p{margin:0}a{color:inherit}button,input{font:inherit}
 .masthead,.toolbar,.section-head,.view header,footer{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.masthead{margin-bottom:20px}h1{font-size:clamp(2rem,3.8vw,3.25rem);font-weight:660;line-height:1.05;letter-spacing:-.065em}h1 span{color:var(--mint)}.masthead p{margin-top:7px;color:var(--muted);font-size:.85rem}.quiet-link{font-size:.77rem;color:var(--muted);text-decoration:none}.quiet-link:hover{color:var(--mint)}
+.masthead{margin-bottom:20px}h1{font-size:clamp(2rem,3.8vw,3.25rem);font-weight:660;line-height:1.05;letter-spacing:-.065em}h1 span{color:var(--accent)}.masthead p{margin-top:7px;color:var(--muted);font-size:.85rem}.quiet-link{font-size:.77rem;color:var(--muted);text-decoration:none}.quiet-link:hover{color:var(--accent)}
 .toolbar,.browser-setup{border:1px solid var(--line);background:var(--panel);border-radius:10px;margin-bottom:12px}.toolbar{padding:10px 12px;flex-wrap:wrap}.control,.buttons{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.control-label{color:var(--muted);font-size:.77rem;margin-right:4px}
-button{background:#252e2f;border:1px solid #3b4744;color:inherit;border-radius:6px;font-size:.78rem;min-height:33px;padding:6px 11px;white-space:nowrap;cursor:pointer}button:hover{background:#35453d}button[aria-pressed="true"]{color:#172116;background:var(--mint);border-color:var(--mint);font-weight:650}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.icon-button{font-size:1.12rem;line-height:1}
+button{background:#f4f5fb;border:1px solid #cfd5e8;color:inherit;border-radius:6px;font-size:.78rem;min-height:33px;padding:6px 11px;white-space:nowrap;cursor:pointer}button:hover{background:#e8ebf7}button[aria-pressed="true"]{color:#343a58;background:var(--accent);border-color:var(--accent);font-weight:650}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.icon-button{font-size:1.12rem;line-height:1}
 h2{font-size:.95rem;font-weight:650}h2 small{margin-left:5px;color:var(--muted);font:500 .74rem ui-monospace,Consolas,monospace}.tag{color:var(--muted);font-size:.72rem;font-variant-numeric:tabular-nums}
-.browser-setup{padding:12px 14px}.section-head{margin-bottom:10px}.browser-connect-row{display:flex;flex-wrap:wrap;align-items:end;gap:8px}.browser-connect-row label{display:grid;gap:4px;color:var(--muted);font-size:.7rem;flex:1 1 140px;max-width:230px}.browser-connect-row input,.settings input,.connection input{min-width:0;width:100%;background:#101416;color:inherit;border:1px solid #46584e;border-radius:5px;padding:7px 9px}.browser-connect-row button{min-height:34px}#browser-usb-start,#hardware-arm{background:var(--mint);color:#172019}#browser-usb-stop,#hardware-stop{border-color:#a77766}
-.connection-status{display:flex;flex-wrap:wrap;gap:5px 18px;margin-top:11px;font-size:.72rem;color:var(--muted)}#browser-bridge-status{color:#d2e6c4}.sensor-details{display:flex;flex-wrap:wrap;gap:8px 28px;margin:10px 0 0;font-size:.7rem}.sensor-details>div{display:flex;gap:8px;min-width:0}.sensor-details dt{color:var(--muted)}.sensor-details dd{margin:0;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.connection-disclosures{display:flex;gap:8px 20px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:9px;margin-top:11px}.settings{font-size:.73rem;min-width:0}.settings[open]{flex:1 1 100%}.settings summary,.pose-options summary,.credits summary{cursor:pointer;color:var(--muted);font-size:.72rem}.settings summary:hover,.pose-options summary:hover{color:var(--mint)}.settings-body{max-width:900px;padding:12px 0 2px}.settings-body label{display:grid;gap:4px;margin-bottom:8px;font-size:.73rem;color:var(--muted)}.settings-body p{color:var(--muted);font-size:.72rem;line-height:1.6;margin-top:9px;overflow-wrap:anywhere}.settings-body .buttons{margin-top:9px}
-.workspace{--workspace-height:max(680px,calc(100dvh - 340px))}.views{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));height:var(--workspace-height);gap:12px}#renderer{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}.view{display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}.view header{position:relative;z-index:2;min-height:43px;padding:10px 13px;background:var(--panel)}.surface{position:relative;min-height:0;flex:1;cursor:crosshair;touch-action:none}.surface.pointer-locked{outline:2px solid var(--mint);outline-offset:-2px}.move{position:absolute;z-index:2;display:grid;grid-template-columns:repeat(3,29px);gap:4px;right:10px;bottom:10px}.move button{min-height:28px;padding:0;background:#192523e8}.move button:first-child{grid-column:2}.move button:nth-child(2){grid-column:1}
-.monitor-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,32%);flex:1;min-height:0}.channels{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:14px;border-left:1px solid var(--line);background:var(--panel);min-width:0;overflow:auto}.wall-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.channel{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-height:63px;border:1px solid #53664b;border-radius:6px;padding:7px 3px;color:#e5eee1;background:color-mix(in srgb,#5b703c var(--heat,0%),#25302b);font:600 .84rem ui-monospace,Consolas,monospace}.channel small{font-size:.65rem;font-weight:400;color:#b8c8b4}.motor-buttons{flex-direction:column;align-items:stretch}.motor-buttons button{font-size:.74rem}
-.face-stage{position:relative;z-index:2;flex:1;min-height:120px;background:#edf1f0}#face-renderer{position:absolute;inset:0;width:100%;height:100%;display:block}.face-content{position:relative;z-index:2;flex-shrink:0;padding:10px 13px 11px;background:var(--panel);border-top:1px solid var(--line);max-height:64%;overflow:auto}.face-content button{min-height:29px;font-size:.71rem;padding:4px 9px}.face-actions{display:flex;justify-content:space-between;gap:8px;margin-bottom:10px}.pose-group{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.pose-group label{display:grid;gap:5px;min-width:0;color:var(--muted);font-size:.7rem}.pose-group label>span{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}.pose-group output{color:#dce7d7;font-variant-numeric:tabular-nums}.pose-group input{width:100%;min-width:0;accent-color:var(--mint);margin:0}.pose-options{margin-top:10px}.pose-options[open] summary{margin-bottom:10px}.pose-options-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;flex-wrap:wrap}.pose-response{font-size:.7rem;display:flex;align-items:center;gap:5px;color:var(--muted)}.pose-response input{accent-color:var(--mint)}
-footer{margin-top:12px;align-items:flex-start;color:var(--muted);font-size:.7rem}.credits{text-align:right;max-width:45%}.credits span{display:block;margin-top:6px;line-height:1.6}.error{border:1px solid #bc816e;color:#ffc7b8;border-radius:6px;padding:12px;margin-bottom:12px}.error[hidden]{display:none}pre{overflow:auto;max-height:250px;background:#101416;padding:10px;border-radius:5px;font-size:.72rem}
-dialog{width:min(620px,calc(100vw - 24px));color:inherit;background:var(--panel);border:1px solid #526256;border-radius:10px;padding:18px}dialog::backdrop{background:#050909b8}.dialog-head,.connection{display:flex;gap:8px;align-items:center;justify-content:space-between}.connection{flex-wrap:wrap;margin:8px 0}.connection input{flex:1 1 220px}dialog label,dialog p{font-size:.75rem;color:var(--muted)}.topics{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:.75rem}.topics dd{margin:0;overflow-wrap:anywhere}
+.browser-setup{padding:12px 14px}.section-head{margin-bottom:10px}.browser-connect-row{display:flex;flex-wrap:wrap;align-items:end;gap:8px}.browser-connect-row label{display:grid;gap:4px;color:var(--muted);font-size:.7rem;flex:1 1 140px;max-width:230px}.browser-connect-row input,.settings input,.connection input{min-width:0;width:100%;background:#ffffff;color:inherit;border:1px solid #cbd1e7;border-radius:5px;padding:7px 9px}.browser-connect-row button{min-height:34px}#browser-usb-start,#hardware-arm{background:var(--accent);color:#343a58}#browser-usb-stop,#hardware-stop{border-color:#b78c93}
+.connection-status{display:flex;flex-wrap:wrap;gap:5px 18px;margin-top:11px;font-size:.72rem;color:var(--muted)}#browser-bridge-status{color:#59649c}.sensor-details{display:flex;flex-wrap:wrap;gap:8px 28px;margin:10px 0 0;font-size:.7rem}.sensor-details>div{display:flex;gap:8px;min-width:0}.sensor-details dt{color:var(--muted)}.sensor-details dd{margin:0;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.connection-disclosures{display:flex;gap:8px 20px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:9px;margin-top:11px}.settings{font-size:.73rem;min-width:0}.settings[open]{flex:1 1 100%}.settings summary,.pose-options summary,.credits summary{cursor:pointer;color:var(--muted);font-size:.72rem}.settings summary:hover,.pose-options summary:hover{color:var(--accent)}.settings-body{max-width:900px;padding:12px 0 2px}.settings-body label{display:grid;gap:4px;margin-bottom:8px;font-size:.73rem;color:var(--muted)}.settings-body p{color:var(--muted);font-size:.72rem;line-height:1.6;margin-top:9px;overflow-wrap:anywhere}.settings-body .buttons{margin-top:9px}
+.workspace{--workspace-height:max(680px,calc(100dvh - 340px))}.views{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));height:var(--workspace-height);gap:12px}#renderer{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}.view{display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}.view header{position:relative;z-index:2;min-height:43px;padding:10px 13px;background:var(--panel)}.surface{position:relative;min-height:0;flex:1;cursor:crosshair;touch-action:none}.surface.pointer-locked{outline:2px solid var(--accent);outline-offset:-2px}.move{position:absolute;z-index:2;display:grid;grid-template-columns:repeat(3,29px);gap:4px;right:10px;bottom:10px}.move button{min-height:28px;padding:0;background:#fffffff0}.move button:first-child{grid-column:2}.move button:nth-child(2){grid-column:1}
+.monitor-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,32%);flex:1;min-height:0}.channels{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:14px;border-left:1px solid var(--line);background:var(--panel);min-width:0;overflow:auto}.wall-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.channel{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-height:63px;border:1px solid #c5cce7;border-radius:6px;padding:7px 3px;color:#404765;background:color-mix(in srgb,#bec4e8 var(--heat,0%),#f4f5fb);font:600 .84rem ui-monospace,Consolas,monospace}.channel small{font-size:.65rem;font-weight:400;color:#626c8d}.motor-buttons{flex-direction:column;align-items:stretch}.motor-buttons button{font-size:.74rem}
+.face-stage{position:relative;z-index:2;flex:1;min-height:120px;background:#f7f8fd}#face-renderer{position:absolute;inset:0;width:100%;height:100%;display:block}.face-content{position:relative;z-index:2;flex-shrink:0;padding:10px 13px 11px;background:var(--panel);border-top:1px solid var(--line);max-height:64%;overflow:auto}.face-content button{min-height:29px;font-size:.71rem;padding:4px 9px}.face-actions{display:flex;justify-content:space-between;gap:8px;margin-bottom:10px}.pose-group{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.pose-group label{display:grid;gap:5px;min-width:0;color:var(--muted);font-size:.7rem}.pose-group label>span{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}.pose-group output{color:#404765;font-variant-numeric:tabular-nums}.pose-group input{width:100%;min-width:0;accent-color:var(--accent);margin:0}.pose-options{margin-top:10px}.pose-options[open] summary{margin-bottom:10px}.pose-options-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;flex-wrap:wrap}.pose-response{font-size:.7rem;display:flex;align-items:center;gap:5px;color:var(--muted)}.pose-response input{accent-color:var(--accent)}
+footer{margin-top:12px;align-items:flex-start;color:var(--muted);font-size:.7rem}.credits{text-align:right;max-width:45%}.credits span{display:block;margin-top:6px;line-height:1.6}.error{border:1px solid #bf8e98;color:#8e3448;border-radius:6px;padding:12px;margin-bottom:12px}.error[hidden]{display:none}pre{overflow:auto;max-height:250px;background:#ffffff;padding:10px;border-radius:5px;font-size:.72rem}
+dialog{width:min(620px,calc(100vw - 24px));color:inherit;background:var(--panel);border:1px solid #c7cde4;border-radius:10px;padding:18px}dialog::backdrop{background:#343b5d55}.dialog-head,.connection{display:flex;gap:8px;align-items:center;justify-content:space-between}.connection{flex-wrap:wrap;margin:8px 0}.connection input{flex:1 1 220px}dialog label,dialog p{font-size:.75rem;color:var(--muted)}.topics{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:.75rem}.topics dd{margin:0;overflow-wrap:anywhere}
 .connection-status p{max-width:100%;overflow-wrap:anywhere}.face-stage{min-height:80px}.face-content{max-height:calc(100% - 123px)}
 @media(max-width:1000px){main{padding:18px 16px}.monitor-body{grid-template-columns:minmax(0,1fr) 180px}.channels{padding:10px}.workspace{--workspace-height:760px}.browser-connect-row label{max-width:none}.sensor-details{gap:8px 18px}}
 @media(max-width:680px){main{padding:16px 12px}.masthead{margin-bottom:15px}.masthead p{font-size:.75rem}.views{grid-template-columns:minmax(0,1fr);height:auto;grid-template-rows:none}.view{height:360px}.face-card{height:410px}.toolbar{gap:10px}.control-label{display:none}.browser-connect-row label{flex-basis:calc(50% - 8px)}.browser-connect-row button{flex:1}.sensor-details>div{flex:1 1 140px}.connection-status{gap:6px 14px}.monitor-body{grid-template-columns:minmax(0,1fr) 170px}.channel{min-height:59px;font-size:.77rem}.credits{max-width:40%}h1{font-size:2rem}}
+
+h1 span{color:#7f90d4}.toolbar{background:#f8f9fd}pre{background:#f6f7fc}
+.pose-group input[type="range"]{appearance:none;background:transparent;height:16px;cursor:pointer}
+.pose-group input[type="range"]::-webkit-slider-runnable-track{height:4px;border-radius:8px;background:#e2e5f2}
+.pose-group input[type="range"]::-webkit-slider-thumb{appearance:none;width:15px;height:15px;margin-top:-5.5px;border-radius:50%;background:#bec4e8;border:2px solid white;box-shadow:0 0 0 1px #9ca7d3}
+.pose-group input[type="range"]::-moz-range-track{height:4px;border-radius:8px;background:#e2e5f2}
+.pose-group input[type="range"]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#bec4e8;border:2px solid white;box-shadow:0 0 0 1px #9ca7d3}
+.pose-group input[type="range"]:disabled{opacity:.6;cursor:default}
 
 </style>
   <script type="module">
@@ -78,10 +86,22 @@ function playerHeading(state) {
   return state.camera==='eye'?camera.look.yaw+state.headAngles.yaw:camera.orbit.yaw+Math.PI;
 }
 
-function getEyePositions(avatar, pose, correction) {
+function caveHeading(state) {
+  return playerHeading(state)+(state.camera==='overview'?state.headAngles.yaw:0);
+}
+
+function rotateToScene([x,y,z], heading=Math.PI) {
+  const angle=heading-Math.PI,c=Math.cos(angle),s=Math.sin(angle);
+  return [c*x+s*z,y,-s*x+c*z];
+}
+
+function getEyePositions(avatar, pose, correction, heading=Math.PI) {
   const viewer = referenceEye.map((coordinate, index) => coordinate + pose[index]);
   const projection = correction ? viewer : referenceEye;
-  const inScene = ([x, y, z]) => [x + avatar[0], y, z + avatar[1]];
+  const inScene = point => {
+    const [x,y,z]=rotateToScene(point,heading);
+    return [x+avatar[0],y,z+avatar[1]];
+  };
   return {
     viewer,
     sceneViewer: inScene(viewer),
@@ -184,24 +204,26 @@ function makeLayout(count, sides = ['A', 'B']) {
         y: floor + (row - 0.5) * height / count,
         panelWidth,
         panelHeight,
+        cornerLimited: sides.length>1,
       };
     })
   );
 }
 
-function sampleTarget(tile, avatar) {
-  const origin = [avatar[0], tile.y, avatar[1]];
-  origin[tile.wallIndex === 0 ? 0 : 2] += tile.tangent;
-  const direction = tile.wallIndex === 0 ? [0, 0, -1] : [-1, 0, 0];
+function sampleTarget(tile, avatar, heading=Math.PI) {
+  const local=tile.wallIndex===0?[tile.tangent,tile.y,0]:[0,tile.y,tile.tangent];
+  const [x,y,z]=rotateToScene(local,heading);
+  const origin = [x+avatar[0],y,z+avatar[1]];
+  const direction = rotateToScene(tile.wallIndex === 0 ? [0, 0, -1] : [-1, 0, 0],heading);
   const depth = Math.min(...shapes.map(shape => hitShape(origin, direction, shape)));
   // Keep the ideal rectangular panels apart near the corner in the preview.
   const cornerClearance = Math.max(0, (tile.tangent + wall - tile.panelWidth / 2 - 0.015) / worldPerMm);
-  const travelLimit = Math.floor(10 * Math.min(maxStroke, cornerClearance));
+  const travelLimit = tile.cornerLimited?Math.floor(10 * Math.min(maxStroke, cornerClearance)):10*maxStroke;
   return clamp(Math.round(10 * (wall - depth) / worldPerMm), 0, travelLimit) / 10;
 }
 
-function sampleLayout(layout, avatar) {
-  return layout.map(tile => ({ ...tile, targetMm: sampleTarget(tile, avatar) }));
+function sampleLayout(layout, avatar, heading=Math.PI) {
+  return layout.map(tile => ({ ...tile, targetMm: sampleTarget(tile, avatar,heading) }));
 }
 
 const commandTopic = 'ipc/cave/v1/command';
@@ -219,7 +241,7 @@ function makeCommand(tiles, session, sequence, now = Date.now()) {
   };
 }
 
-return { pitch, width, height, floor, wall, worldPerMm, maxStroke, coarseResolution, fineResolution, shapes, selectScene, presets, clamp, movementOffset, playerHeading, getEyePositions, canStand, makeLayout, sampleTarget, sampleLayout, commandTopic, statusTopic, makeCommand };
+return { pitch, width, height, floor, wall, worldPerMm, maxStroke, coarseResolution, fineResolution, shapes, selectScene, presets, clamp, movementOffset, playerHeading, caveHeading, rotateToScene, getEyePositions, canStand, makeLayout, sampleTarget, sampleLayout, commandTopic, statusTopic, makeCommand };
 })();
 const hardwareModule = (() => {
 const { clamp, maxStroke } = modelModule;
@@ -499,12 +521,12 @@ function createFaceRenderer(canvas) {
   function draw(q){
     const rect=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio,1.5),w=Math.round(rect.width*ratio),h=Math.round(rect.height*ratio);if(!w||!h)return;
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-    gl.viewport(0,0,w,h);gl.clearColor(.925,.94,.94,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.viewport(0,0,w,h);gl.clearColor(.97,.975,.99,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(program);
     gl.uniform4fv(qLoc,q);gl.uniform1f(aLoc,w/h);gl.uniform2f(camLoc,view==='front'?0:.55,view==='iso'?-.04:0);
-    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);drawPart(head,gl.TRIANGLES,[.88,.90,.90]);gl.disable(gl.POLYGON_OFFSET_FILL);
-    if(showWire){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);drawPart(wire,gl.LINES,[.18,.25,.26],.24,true);gl.depthMask(true);gl.disable(gl.BLEND);}
-    drawPart(glasses,gl.TRIANGLES,[.13,.25,.24]);
+    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);drawPart(head,gl.TRIANGLES,[.85,.87,.94]);gl.disable(gl.POLYGON_OFFSET_FILL);
+    if(showWire){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);drawPart(wire,gl.LINES,[.31,.34,.47],.24,true);gl.depthMask(true);gl.disable(gl.BLEND);}
+    drawPart(glasses,gl.TRIANGLES,[.22,.25,.39]);
   }
   return {draw,setView(value){view=value;},setWire(value){showWire=value;}};
 }
@@ -954,7 +976,7 @@ class BrowserBridge {
 return { BrowserBridge };
 })();
 const rendererModule = (() => {
-const { clamp, coarseResolution, floor, getEyePositions, height, shapes, wall, width, worldPerMm, playerHeading } = modelModule;
+const { clamp, coarseResolution, floor, getEyePositions, height, shapes, wall, width, worldPerMm, playerHeading, caveHeading, rotateToScene } = modelModule;
 
 const vertexSource = `#version 300 es
 in vec3 position;
@@ -975,6 +997,7 @@ in vec3 point;
 in vec4 color;
 uniform vec3 projectionEye;
 uniform vec3 sceneProjectionEye;
+uniform mat3 sceneRotation;
 uniform vec4 shapeBounds[16];
 uniform vec4 shapeColor[16];
 uniform vec2 shapeData[16];
@@ -983,7 +1006,7 @@ out vec4 pixel;
 
 vec3 ground(vec3 p, vec3 base) {
   vec2 grid = abs(fract(p.xz * 2.0 - 0.5) - 0.5) / max(fwidth(p.xz * 2.0), vec2(0.001));
-  return base + vec3(0.075) * (1.0 - min(min(grid.x, grid.y), 1.0));
+  return base - vec3(0.045) * (1.0 - min(min(grid.x, grid.y), 1.0));
 }
 
 vec2 slab(vec3 origin, vec3 direction, vec3 low, vec3 high) {
@@ -1003,10 +1026,10 @@ vec2 slab(vec3 origin, vec3 direction, vec3 low, vec3 high) {
 
 vec3 projectScene(vec3 origin, vec3 direction) {
   float nearest = 100.0;
-  vec3 shade = mix(vec3(0.22, 0.34, 0.36), vec3(0.54, 0.71, 0.70), max(direction.y, 0.0));
+  vec3 shade = mix(vec3(0.90, 0.92, 0.98), vec3(0.99, 0.99, 1.0), max(direction.y, 0.0));
   if (direction.y < -0.0001) {
     nearest = min(100.0, -origin.y / direction.y);
-    shade = ground(origin + direction * nearest, vec3(0.29, 0.38, 0.35));
+    shade = ground(origin + direction * nearest, vec3(0.91, 0.92, 0.96));
   }
   for (int i = 0; i < 16; i++) {
     if (i >= shapeCount) break;
@@ -1080,7 +1103,7 @@ vec3 projectScene(vec3 origin, vec3 direction) {
 void main() {
   vec3 shade = color.rgb;
   if (color.a > 1.5) shade = ground(point, shade);
-  else if (color.a > 0.5) shade = projectScene(sceneProjectionEye, normalize(point - projectionEye));
+  else if (color.a > 0.5) shade = projectScene(sceneProjectionEye, sceneRotation * normalize(point - projectionEye));
   pixel = vec4(shade, 1.0);
 }`;
 
@@ -1156,9 +1179,9 @@ class Mesh {
   }
 }
 
-function drawWorld(avatar, showAvatar, heading) {
+function drawWorld(avatar, showAvatar, heading, rigHeading) {
   const mesh = new Mesh();
-  mesh.quad([-100, 0, -100], [100, 0, -100], [100, 0, 100], [-100, 0, 100], [0.20, 0.27, 0.25, 2]);
+  mesh.quad([-100, 0, -100], [100, 0, -100], [100, 0, 100], [-100, 0, 100], [0.91, 0.92, 0.96, 2]);
   for (const shape of shapes) {
     const [x, z] = shape.center;
     const [dx, dz] = shape.half;
@@ -1180,8 +1203,8 @@ function drawWorld(avatar, showAvatar, heading) {
   if (showAvatar) {
     const [x, z] = avatar;
     const body = new Mesh();
-    const bright = [0.80, 0.98, 0.58];
-    const ink = [0.25, 0.34, 0.30];
+    const bright = [190/255,196/255,232/255];
+    const ink = [0.28, 0.30, 0.43];
     body.box([0, 0.94, 0], [0.30, 0.53, 0.21], bright);
     body.box([0, 1.39, 0], [0.23, 0.24, 0.23], [0.96, 0.85, 0.65]);
     body.box([0, 1.53, 0], [0.26, 0.08, 0.30], ink);
@@ -1198,8 +1221,13 @@ function drawWorld(avatar, showAvatar, heading) {
       body.vertices[i]=x+c*px+s*pz;body.vertices[i+2]=z-s*px+c*pz;
     }
     mesh.vertices.push(...body.vertices);
-    const line = [0.66, 0.88, 0.47];
-    mesh.box([x, 0.022, z - wall], [width, 0.024, 0.034], line);
+    const guide=new Mesh();
+    guide.box([0,0.022,-wall],[width,.024,.034],[.43,.49,.76]);
+    for(let i=0;i<guide.vertices.length;i+=7){
+      const point=rotateToScene(guide.vertices.slice(i,i+3),rigHeading);
+      guide.vertices[i]=point[0]+x;guide.vertices[i+1]=point[1];guide.vertices[i+2]=point[2]+z;
+    }
+    mesh.vertices.push(...guide.vertices);
   }
   return mesh.vertices;
 }
@@ -1226,17 +1254,17 @@ function addPanel(mesh, tile, depth, thickness, projected) {
   mesh.box(
     setOnWall(tile.wallIndex, tile.tangent, tile.y, depth * worldPerMm - thickness / 2),
     size,
-    projected ? [0.39, 0.55, 0.45] : [0.48, 0.57, 0.53],
+    projected ? [0.83, 0.85, 0.94] : [0.78, 0.81, 0.90],
   );
   if (projected) mesh.quad(...panelCorners(tile, depth + 0.10), [0, 0, 0, 1]);
 }
 
 function drawCave(tiles, projected, sides = [0,1], frameRows = coarseResolution) {
   const mesh = new Mesh();
-  const teal = [0.28, 0.40, 0.37];
-  const metal = [0.48, 0.57, 0.53];
-  mesh.box([0, -0.05, 0], [2.48, 0.12, 2.48], [0.24, 0.31, 0.28]);
-  mesh.quad([-1.14, 0.011, -1.14], [1.14, 0.011, -1.14], [1.14, 0.011, 1.14], [-1.14, 0.011, 1.14], [0.26, 0.34, 0.30, 2]);
+  const teal = [190/255,196/255,232/255];
+  const metal = [0.60, 0.64, 0.77];
+  mesh.box([0, -0.05, 0], [2.48, 0.12, 2.48], [0.76, 0.79, 0.88]);
+  mesh.quad([-1.14, 0.011, -1.14], [1.14, 0.011, -1.14], [1.14, 0.011, 1.14], [-1.14, 0.011, 1.14], [0.91, 0.92, 0.96, 2]);
   for (const side of sides) {
     for (const x of [-wall, wall]) {
       mesh.box(setOnWall(side, x, floor + height / 2, -0.24), [0.075, height + 0.14, 0.075], metal);
@@ -1249,7 +1277,7 @@ function drawCave(tiles, projected, sides = [0,1], frameRows = coarseResolution)
   for (const tile of tiles) {
     const depth = projected ? tile.targetMm : 0;
     const extension = depth * worldPerMm;
-    mesh.box(setOnWall(tile.wallIndex, tile.tangent, tile.y, -0.24), [0.20, 0.23, 0.20], [0.24, 0.39, 0.35]);
+    mesh.box(setOnWall(tile.wallIndex, tile.tangent, tile.y, -0.24), [0.20, 0.23, 0.20], [0.61, 0.65, 0.80]);
     const shaft = [0.049, 0.049, 0.049];
     shaft[tile.wallIndex === 0 ? 2 : 0] = extension + 0.19;
     mesh.box(setOnWall(tile.wallIndex, tile.tangent, tile.y, (extension - 0.19) / 2), shaft, metal);
@@ -1267,10 +1295,10 @@ function compile(gl, source, type) {
 }
 
 const background = {
-  world: [0.115, 0.19, 0.177],
-  coarse: [0.115, 0.17, 0.16],
-  fine: [0.111, 0.165, 0.158],
-  monitor: [0.115, 0.149, 0.149],
+  world: [0.94, 0.95, 0.98],
+  coarse: [0.965, 0.97, 0.99],
+  fine: [0.965, 0.97, 0.99],
+  monitor: [0.965, 0.97, 0.99],
 };
 
 function createRenderer(canvas, surfaces) {
@@ -1292,6 +1320,7 @@ function createRenderer(canvas, surfaces) {
   const matrixLocation = location('viewProjection');
   const projectionEyeLocation = location('projectionEye');
   const sceneProjectionEyeLocation = location('sceneProjectionEye');
+  const sceneRotationLocation = location('sceneRotation');
   function updateSceneUniforms() {
     gl.uniform1i(location('shapeCount'), shapes.length);
     const bounds = new Float32Array(64), colors = new Float32Array(64), data = new Float32Array(32);
@@ -1336,7 +1365,7 @@ function createRenderer(canvas, surfaces) {
   const buffers = Object.fromEntries(surfaces.map(surface => [surface.dataset.view, createGeometry()]));
   const marker = createGeometry();
   const markerMesh = new Mesh();
-  markerMesh.box([0, 0, 0], [0.065, 0.065, 0.065], [0.84, 0.96, 0.50]);
+  markerMesh.box([0, 0, 0], [0.065, 0.065, 0.065], [0.52, 0.57, 0.83]);
   // A constant attribute gives uninstanced meshes a zero offset. The eye marker uses the same attribute.
   upload(marker, markerMesh.vertices, gl.STATIC_DRAW);
   upload(buffers.fine, drawCave([], true,[0,1],3), gl.STATIC_DRAW);
@@ -1387,11 +1416,12 @@ function createRenderer(canvas, surfaces) {
       canvas.height = h;
     }
     const observer = state.camera === 'eye';
-    const eyes = getEyePositions(state.avatar, state.headPosition, state.correction);
+    const rigHeading=caveHeading(state),angle=rigHeading-Math.PI,c=Math.cos(angle),s=Math.sin(angle);
+    const eyes = getEyePositions(state.avatar, state.headPosition, state.correction,rigHeading);
     const heading=playerHeading(state);
-    const worldKey = [state.avatar, state.camera, state.scene, heading].join();
+    const worldKey = [state.avatar, state.camera, state.scene, heading,rigHeading].join();
     if (lastWorld !== worldKey) {
-      upload(buffers.world, drawWorld(state.avatar, !observer, heading));
+      upload(buffers.world, drawWorld(state.avatar, !observer, heading,rigHeading));
       updateSceneUniforms();
       lastWorld = worldKey;
     }
@@ -1402,6 +1432,7 @@ function createRenderer(canvas, surfaces) {
     }
     gl.uniform3fv(projectionEyeLocation, eyes.projection);
     gl.uniform3fv(sceneProjectionEyeLocation, eyes.sceneProjection);
+    gl.uniformMatrix3fv(sceneRotationLocation,false,new Float32Array([c,0,-s,0,1,0,s,0,c]));
     const angles = state.headAngles;
     gl.disable(gl.SCISSOR_TEST);
     gl.clearColor(0, 0, 0, 0);
@@ -1413,7 +1444,7 @@ function createRenderer(canvas, surfaces) {
       const { yaw, elevation, zoom } = controls.orbit;
       const direction = cameraDirection(yaw, elevation);
       const look = controls.look;
-      const gaze = cameraDirection(look.yaw + angles.yaw, clamp(look.elevation + angles.pitch, -1.50, 1.50));
+      const gaze = cameraDirection(look.yaw + (name==='world'?angles.yaw:0), clamp(look.elevation + angles.pitch, -1.50, 1.50));
       const fov = observer ? 2 * Math.atan(Math.tan(1.48 / 2) * look.zoom) : 0.69;
       const rect = surface.getBoundingClientRect();
       const sx = Math.round((rect.left - page.left) * pixelRatio);
@@ -1460,7 +1491,7 @@ return { panelCorners, createRenderer };
 const appModule = (() => {
 const {
   canStand, clamp, coarseResolution, commandTopic, fineResolution, makeCommand, makeLayout, maxStroke, presets,
-  sampleLayout, selectScene, movementOffset,
+  sampleLayout, selectScene, movementOffset, caveHeading,
 } = modelModule;
 const { hardwareTopic, hardwareStatusTopic, hardwareStatusSchema, channelForTile, pulseForTarget, makeHardwareCommand } = hardwareModule;
 const { createRenderer } = rendererModule;
@@ -1500,6 +1531,7 @@ let state = initialState();
 let sensorUI;
 let coarse;
 let fine;
+let targetKey='';
 let render;
 let frame = 0;
 let lastFrame = 0;
@@ -1531,8 +1563,10 @@ function showCommand(command) {
 }
 
 function updateTargets() {
-  coarse = sampleLayout(coarseLayout, state.avatar);
-  fine = sampleLayout(fineLayout, state.avatar);
+  const heading=caveHeading(state);
+  targetKey=[state.avatar,heading,state.scene].join();
+  coarse = sampleLayout(coarseLayout, state.avatar,heading);
+  fine = sampleLayout(fineLayout, state.avatar,heading);
   coarse.forEach((tile, index) => {
     const { id, targetMm } = tile;
     const value = targetMm.toFixed(1);
@@ -1574,6 +1608,7 @@ function draw(time) {
   } else {
     lastFrame = 0;
   }
+  if(targetKey!==[state.avatar,caveHeading(state),state.scene].join())updateTargets();
   render?.(state, coarse, fine);
   sensorUI?.renderManual(state.headAngles);
   if (keys.size) requestRender();

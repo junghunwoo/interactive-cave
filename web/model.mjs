@@ -47,10 +47,22 @@ export function playerHeading(state) {
   return state.camera==='eye'?camera.look.yaw+state.headAngles.yaw:camera.orbit.yaw+Math.PI;
 }
 
-export function getEyePositions(avatar, pose, correction) {
+export function caveHeading(state) {
+  return playerHeading(state)+(state.camera==='overview'?state.headAngles.yaw:0);
+}
+
+export function rotateToScene([x,y,z], heading=Math.PI) {
+  const angle=heading-Math.PI,c=Math.cos(angle),s=Math.sin(angle);
+  return [c*x+s*z,y,-s*x+c*z];
+}
+
+export function getEyePositions(avatar, pose, correction, heading=Math.PI) {
   const viewer = referenceEye.map((coordinate, index) => coordinate + pose[index]);
   const projection = correction ? viewer : referenceEye;
-  const inScene = ([x, y, z]) => [x + avatar[0], y, z + avatar[1]];
+  const inScene = point => {
+    const [x,y,z]=rotateToScene(point,heading);
+    return [x+avatar[0],y,z+avatar[1]];
+  };
   return {
     viewer,
     sceneViewer: inScene(viewer),
@@ -153,24 +165,26 @@ export function makeLayout(count, sides = ['A', 'B']) {
         y: floor + (row - 0.5) * height / count,
         panelWidth,
         panelHeight,
+        cornerLimited: sides.length>1,
       };
     })
   );
 }
 
-export function sampleTarget(tile, avatar) {
-  const origin = [avatar[0], tile.y, avatar[1]];
-  origin[tile.wallIndex === 0 ? 0 : 2] += tile.tangent;
-  const direction = tile.wallIndex === 0 ? [0, 0, -1] : [-1, 0, 0];
+export function sampleTarget(tile, avatar, heading=Math.PI) {
+  const local=tile.wallIndex===0?[tile.tangent,tile.y,0]:[0,tile.y,tile.tangent];
+  const [x,y,z]=rotateToScene(local,heading);
+  const origin = [x+avatar[0],y,z+avatar[1]];
+  const direction = rotateToScene(tile.wallIndex === 0 ? [0, 0, -1] : [-1, 0, 0],heading);
   const depth = Math.min(...shapes.map(shape => hitShape(origin, direction, shape)));
   // Keep the ideal rectangular panels apart near the corner in the preview.
   const cornerClearance = Math.max(0, (tile.tangent + wall - tile.panelWidth / 2 - 0.015) / worldPerMm);
-  const travelLimit = Math.floor(10 * Math.min(maxStroke, cornerClearance));
+  const travelLimit = tile.cornerLimited?Math.floor(10 * Math.min(maxStroke, cornerClearance)):10*maxStroke;
   return clamp(Math.round(10 * (wall - depth) / worldPerMm), 0, travelLimit) / 10;
 }
 
-export function sampleLayout(layout, avatar) {
-  return layout.map(tile => ({ ...tile, targetMm: sampleTarget(tile, avatar) }));
+export function sampleLayout(layout, avatar, heading=Math.PI) {
+  return layout.map(tile => ({ ...tile, targetMm: sampleTarget(tile, avatar,heading) }));
 }
 
 export const commandTopic = 'ipc/cave/v1/command';

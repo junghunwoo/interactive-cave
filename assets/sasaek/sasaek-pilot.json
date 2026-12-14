@@ -6,8 +6,8 @@
   "originalBytes": 196292295,
   "originalSHA256": "90a050ba88ce95aee70be68b7932f30281e4d1309ede15facf3083c28b47b4c8",
   "originalPoints": 5397300,
-  "points": 210000,
-  "appearance": "anisotropic Gaussian, SH0 only, 0.05 scan-unit LOD",
+  "points": 600000,
+  "appearance": "anisotropic Gaussian, SH0 only, 0.035 scan-unit LOD",
   "originalOriginRUB": [
     18.0,
     -2.015000104904175,
@@ -21,39 +21,41 @@
   "heading": -1.5707963267948966,
   "visualBounds": [
     [
-      -17,
+      -25.5,
       -0.65,
-      -18
+      -27.0
     ],
     [
-      17,
-      9,
-      18
+      25.5,
+      13.5,
+      27.0
     ]
   ],
   "walkBounds": [
     [
-      -5,
-      -6
+      -7.5,
+      -9
     ],
     [
-      3.5,
-      6
+      5.25,
+      9
     ]
   ],
+  "walkSpanScaleFromV6": 1.5,
+  "lodCell": 0.035,
   "grid": {
     "cell": 0.16,
     "low": [
-      -9.0,
+      -13.5,
       -0.3199999928474426,
-      -9.0
+      -13.5
     ],
     "dims": [
-      114,
+      171,
       34,
-      114
+      171
     ],
-    "solidCells": 2869,
+    "solidCells": 8966,
     "minOpacity": 0.43137254901960786,
     "maxSigma": 0.22,
     "minCellPoints": 2,
@@ -63,11 +65,11 @@
   "renderFile": "sasaek-pilot.gsbin",
   "collisionFile": "sasaek-collision.bin",
   "sasaek-pilot.gsbin": {
-    "bytes": 8400016,
-    "sha256": "7990f56c78c5acaa896708af276556ac54a4526e55d90a707281389bbcea492c"
+    "bytes": 24000016,
+    "sha256": "efacbeab09873c85101d0064527374bce8ec336155d13ac7c09674c9831310e7"
   },
   "sasaek-collision.bin": {
-    "bytes": 1767456,
-    "sha256": "46e4758601b2fa8672d444d6a1af4974dfd786676f9e3d284b8a76dd4884a2fc"
+    "bytes": 3976776,
+    "sha256": "fc5409bb888ecf52cc1e3f03535b21e5976135538e13bbb0930df9eff9dc3e40"
   }
 }

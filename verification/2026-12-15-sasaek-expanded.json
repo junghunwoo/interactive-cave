@@ -1,0 +1,34 @@
+{
+  "build": "20261215-sasaek-expanded-v7",
+  "firmwareChanged": false,
+  "hardwareAccessed": false,
+  "sameSpawn": [0, 0],
+  "walkBounds": [[-7.5, -9], [5.25, 9]],
+  "walkWidthAndLengthFactorFromV6": 1.5,
+  "walkAreaFactorFromV6": 2.25,
+  "visualBounds": [[-25.5, -0.65, -27], [25.5, 13.5, 27]],
+  "GaussianPoints": 600000,
+  "renderLodCell": 0.035,
+  "dataBytes": 27976792,
+  "cubeMapPointBudget": 120000,
+  "checks": {
+    "generatedDataHashes": "passed",
+    "reachableGridSamples": 7494,
+    "leftStructureBodyDistanceScanUnits": 0.25856113635409905,
+    "rightStructureBodyDistanceScanUnits": 0.2506563659868428,
+    "browserLeftEnd": [-6.72, 1.9],
+    "browserRightEnd": [5.11, 2.89],
+    "browserLeftMovementSteps": 54,
+    "browserRightMovementSteps": 50,
+    "finitePanelTargetsInZeroTo30mm": true,
+    "JavaScriptErrors": [],
+    "WebGLError": 0,
+    "USBRequests": 0,
+    "brokerConnections": 0
+  },
+  "limits": [
+    "Regional experiment; source metric scale and true contact surfaces remain unverified",
+    "The scan can still contain missing surfaces and blurry nearby Gaussians",
+    "SPZ hardware output remains locked"
+  ]
+}

@@ -377,7 +377,7 @@ export function createRenderer(canvas, surfaces) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X+side,cubeTexture,0);
       if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('스캔 투영 버퍼 오류');
       gl.viewport(0,0,cubeSize,cubeSize);gl.clearColor(.94,.95,.98,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      drawSplats(scan,viewProjection(eye,add(eye,axes[side]),1,Math.PI/2,0,ups[side]),cubeSize,cubeSize);
+      drawSplats(scan,viewProjection(eye,add(eye,axes[side]),1,Math.PI/2,0,ups[side]),cubeSize,cubeSize,120000);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(program);gl.enable(gl.SCISSOR_TEST);
   }

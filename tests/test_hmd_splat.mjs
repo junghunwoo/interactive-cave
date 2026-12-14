@@ -34,7 +34,9 @@ for(const name of [meta.renderFile,meta.collisionFile]){
 }
 const collision=fs.readFileSync(new URL(meta.collisionFile,base)),copy=collision.buffer.slice(collision.byteOffset,collision.byteOffset+collision.byteLength);
 const scan={meta,sdf:new Float32Array(copy)};assert(canWalkScan(...meta.spawn,scan));
-assert(!canWalkScan(4,0,scan)&&!canWalkScan(0,7,scan));
+assert(!canWalkScan(5.5,0,scan)&&!canWalkScan(0,9.2,scan));
+near(meta.walkBounds[0],[-7.5,-9]);near(meta.walkBounds[1],[5.25,9]);
+assert.equal(meta.points,600000);
 let maximumRawChange=0,last,blocked=0,hits=0,finite=0;
 // Restricted paving region, several near-arcade paths and mixed head angles.
 for(const z of [-4,-2,0,2,4])for(let x=-1;x<3.6;x+=.04){

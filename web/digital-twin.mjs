@@ -4,8 +4,10 @@ import { wall, worldPerMm, maxStroke, clamp } from './model.mjs';
 let loaded,loading;
 export function digitalTwin(){return loaded;}
 async function binary(url,expected){
-  if(!expected||!Number.isInteger(expected.bytes)||expected.bytes<1||expected.bytes>12000000||!/^[a-f0-9]{64}$/.test(expected.sha256))throw Error('스캔 파일 정보 오류');
-  const response=await fetch(url,{signal:AbortSignal.timeout(45000)});
+  if(!expected||!Number.isInteger(expected.bytes)||expected.bytes<1||expected.bytes>32000000||!/^[a-f0-9]{64}$/.test(expected.sha256))throw Error('스캔 파일 정보 오류');
+  // Bind the asset cache entry to this manifest's exact bytes across deployments.
+  url.searchParams.set('v',expected.sha256);
+  const response=await fetch(url,{signal:AbortSignal.timeout(60000)});
   if(!response.ok)throw Error('스캔 파일을 읽지 못했습니다 ('+response.status+')');
   const bytes=await response.arrayBuffer();
   if(bytes.byteLength!==expected.bytes)throw Error('스캔 파일 크기가 일치하지 않습니다');
@@ -16,10 +18,10 @@ async function binary(url,expected){
 export async function loadDigitalTwin(base){
   if(loaded)return loaded;if(loading)return loading;
   loading=(async()=>{
-    const response=await fetch(new URL('sasaek-pilot.json',base),{signal:AbortSignal.timeout(15000)});
+    const response=await fetch(new URL('sasaek-pilot.json',base),{cache:'no-cache',signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw Error('디지털 트윈 정보를 읽지 못했습니다');
     const meta=await response.json();
-    if(meta.schema!=='ipc.cave.splat-pilot.v1'||!Number.isInteger(meta.points)||meta.points<1||meta.points>250000)throw Error('지원하지 않는 스캔 데이터');
+    if(meta.schema!=='ipc.cave.splat-pilot.v1'||!Number.isInteger(meta.points)||meta.points<1||meta.points>750000)throw Error('지원하지 않는 스캔 데이터');
     if(!Array.isArray(meta.grid?.dims)||meta.grid.dims.length!==3||meta.grid.dims.some(v=>!Number.isInteger(v)||v<2||v>256)
       ||meta.grid.dims.reduce((a,b)=>a*b,1)>4000000||!(meta.grid.cell>=.01&&meta.grid.cell<=1)
       ||!Array.isArray(meta.grid.low)||meta.grid.low.length!==3||!meta.grid.low.every(Number.isFinite))throw Error('스캔 격자 정보 오류');

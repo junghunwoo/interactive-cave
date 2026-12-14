@@ -40,16 +40,18 @@ def build(source,output):
     # White/mosaic paving east of the blue fountain. Original RUB coordinate units.
     origin=np.array([18.,-2.015,0.],np.float32)
     p=p-origin
-    keep=(a>=40)&(np.abs(p[:,0])<17)&(np.abs(p[:,2])<18)&(p[:,1]>-.65)&(p[:,1]<9)&(s.max(axis=1)<.7)
+    # Preserve more roadside context and detail around the same spawn point.
+    visual_half=[25.5,27.];visual_height=13.5;lod_cell=.035;point_budget=600000
+    keep=(a>=40)&(np.abs(p[:,0])<visual_half[0])&(np.abs(p[:,2])<visual_half[1])&(p[:,1]>-.65)&(p[:,1]<visual_height)&(s.max(axis=1)<.7)
     ids=np.flatnonzero(keep)
-    # Spatially stratified LOD: retain the most opaque splat in each 0.05-unit cell,
+    # Spatially stratified LOD: retain the most opaque splat in each LOD cell,
     # then a fixed seeded selection if necessary. Never depend on source ordering.
-    grid=np.floor(p[ids]/.05).astype(np.int32)
+    grid=np.floor(p[ids]/lod_cell).astype(np.int32)
     key=(grid[:,0]+2000).astype(np.int64)*16000000+(grid[:,1]+2000)*4000+grid[:,2]+2000
     order=np.lexsort((-a[ids].astype(np.int16),key));sorted_key=key[order]
     ids=ids[order[np.r_[True,sorted_key[1:]!=sorted_key[:-1]]]]
-    if len(ids)>210000:
-        ids=np.sort(np.random.default_rng(20261215).choice(ids,210000,replace=False))
+    if len(ids)>point_budget:
+        ids=np.sort(np.random.default_rng(20261215).choice(ids,point_budget,replace=False))
     q=quaternion(packed[ids].copy()); x,y,z,w=q.T
     R=np.empty((len(ids),3,3),np.float32)
     R[:,0,:]=np.stack([1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],axis=1)
@@ -64,7 +66,7 @@ def build(source,output):
     (output/'sasaek-pilot.gsbin').write_bytes(struct.pack('<4sIII',b'CGS1',len(ids),40,0)+data.tobytes())
     # Collision/depth proxy: high-opacity, bounded-size splats only. Require local
     # support and a connected patch. Do not treat a lone floater as a solid wall.
-    cell=.16;low=np.array([-9,-.32,-9],np.float32);dims=np.array([114,34,114])
+    cell=.16;low=np.array([-13.5,-.32,-13.5],np.float32);dims=np.array([171,34,171])
     index=np.floor((p-low)/cell).astype(np.int32)
     valid=(a>=110)&(s.max(axis=1)<.22)&(p[:,1]>.14)&np.all((index>=0)&(index<dims),axis=1)
     index=index[valid]; flat=np.ravel_multi_index(index.T,tuple(dims))
@@ -83,10 +85,11 @@ def build(source,output):
     meta={'schema':'ipc.cave.splat-pilot.v1','source':'사색의광장.spz','creator':'준형 학생',
           'location':'교내 사색의 광장','originalBytes':source.stat().st_size,
           'originalSHA256':hashlib.sha256(source.read_bytes()).hexdigest(),'originalPoints':original_count,
-          'points':len(ids),'appearance':'anisotropic Gaussian, SH0 only, 0.05 scan-unit LOD',
+          'points':len(ids),'appearance':f'anisotropic Gaussian, SH0 only, {lod_cell} scan-unit LOD',
           'originalOriginRUB':origin.tolist(),'units':'original scan units; metric scale unverified',
-          'spawn':[0,0],'heading':-np.pi/2,'visualBounds':[[-17,-.65,-18],[17,9,18]],
-          'walkBounds':[[-5,-6],[3.5,6]],'grid':{'cell':cell,'low':low.tolist(),'dims':dims.tolist(),
+          'spawn':[0,0],'heading':-np.pi/2,'visualBounds':[[-visual_half[0],-.65,-visual_half[1]],[visual_half[0],visual_height,visual_half[1]]],
+          'walkBounds':[[-7.5,-9],[5.25,9]],'walkSpanScaleFromV6':1.5,'lodCell':lod_cell,
+          'grid':{'cell':cell,'low':low.tolist(),'dims':dims.tolist(),
           'solidCells':int(solid.sum()),'minOpacity':110/255,'maxSigma':.22,'minCellPoints':2,'minNeighborhoodPoints':12,'minComponentCells':10},
           'renderFile':'sasaek-pilot.gsbin','collisionFile':'sasaek-collision.bin'}
     for name in [meta['renderFile'],meta['collisionFile']]:
